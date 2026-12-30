@@ -15,6 +15,12 @@ Cột "Chi lương" chỉ ghi nhận việc đã trả. Phần mềm không tự
 
 **Tính & chi lương → Danh sách chuyển khoản (Excel)** tạo file `.xlsx` gồm STT, số tài khoản, tên không dấu, ngân hàng, số tiền, nội dung. Người thiếu số tài khoản hoặc đã đánh dấu chi không nằm trong file. Mỗi ngân hàng có mẫu chi lương riêng: tải mẫu của ngân hàng rồi dán các cột vào đúng vị trí.
 
+## Cổ đông làm việc tại phòng khám
+
+- Có hợp đồng lao động: thêm ở tab Nhân sự như nhân viên, và thêm ở tab Cổ đông với cùng CCCD/MST.
+- Quản lý nhưng không hưởng lương: chọn loại "Người quản lý không hưởng lương". Phần mềm tính BHXH 25% + BHYT 4,5% do người đó chịu (mức đóng nhập ở "Mức đóng BH riêng", mặc định bằng lương cơ sở).
+- Chỉ góp vốn: chỉ thêm ở tab Cổ đông.
+
 ## Cách tính (kỳ lương từ 01/2026)
 
 | Khoản | Mức |

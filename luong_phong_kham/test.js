@@ -92,3 +92,10 @@ test('cổ tức: tổng khớp tuyệt đối, thuế 5%', () => {
   assert.equal(rows.reduce((a, r) => a + r.gross, 0), 100000000);
   assert.equal(rows[0].tax, Math.round(rows[0].gross * 0.05));
 });
+
+test('người quản lý không hưởng lương: tự đóng 29,5% trên mức thấp nhất', () => {
+  const r = E.compute({ type: 'quanly', insured: 'du' }, {}, '2026-12', settings);
+  assert.equal(r.empIns, 632500 + 113850);
+  assert.equal(r.net, -r.empIns);
+  assert.equal(r.gross + r.coIns + r.pit, 0);
+});

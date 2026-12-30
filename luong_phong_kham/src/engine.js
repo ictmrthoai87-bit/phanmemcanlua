@@ -19,6 +19,7 @@
     kpcd: 0.02, unionDues: 0.005,
     otLimit: 40,
     dividendTax: 0.05,
+    mgrBHXH: 0.25, mgrBHYT: 0.045,
   };
 
   const TYPES = {
@@ -26,6 +27,7 @@
     hdld_ngan: 'Hợp đồng lao động từ 1 đến dưới 3 tháng',
     thuviec: 'Thử việc (hợp đồng thử việc riêng)',
     ngoai: 'Ngoài hợp đồng lao động (khoán, cộng tác viên, thù lao)',
+    quanly: 'Người quản lý không hưởng lương (HĐQT, điều hành)',
   };
 
   const INSURED = {
@@ -105,7 +107,25 @@
     return round(tax);
   }
 
+  // Người quản lý không hưởng lương: tự đóng BHXH 25% và BHYT 4,5% trên mức đã chọn (mặc định mức thấp nhất).
+  function computeManager(emp, month, settings) {
+    const p = legalFor(month, settings.overrides);
+    const ins = { base: 0, empBHXH: 0, empBHYT: 0, empBHTN: 0, coBHXH: 0, coBHYT: 0, coBHTN: 0, kpcd: 0 };
+    if ((emp.insured || 'du') === 'du') {
+      ins.base = Math.min(Math.max(num(emp.insBase), p.baseSalary), 20 * p.baseSalary);
+      ins.empBHXH = round(ins.base * p.mgrBHXH);
+      ins.empBHYT = round(ins.base * p.mgrBHYT);
+    }
+    const empIns = ins.empBHXH + ins.empBHYT;
+    const zero = ['std', 'paid', 'work', 'duty', 'otHours', 'salary', 'allowIns', 'allowLunch', 'allowOther', 'allowFree', 'dutyPay', 'otPay', 'nightPay', 'bonus', 'gross', 'coIns', 'kpcd', 'dues', 'exempt', 'deduction', 'assessable', 'pit', 'otherDeduct', 'advance', 'companyCost'];
+    return Object.assign(Object.fromEntries(zero.map((k) => [k, 0])), {
+      ins, empIns, net: -empIns,
+      warnings: empIns ? ['Người quản lý không hưởng lương: thu lại tiền bảo hiểm (thực lĩnh âm).'] : [],
+    });
+  }
+
   function compute(emp, att, month, settings) {
+    if (emp.type === 'quanly') return computeManager(emp, month, settings || {});
     att = att || {};
     settings = settings || {};
     const p = legalFor(month, settings.overrides);

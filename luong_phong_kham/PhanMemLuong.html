@@ -92,6 +92,7 @@ td.off, th.off { background: #fdebd3; }
     kpcd: 0.02, unionDues: 0.005,
     otLimit: 40,
     dividendTax: 0.05,
+    mgrBHXH: 0.25, mgrBHYT: 0.045,
   };
 
   const TYPES = {
@@ -99,6 +100,7 @@ td.off, th.off { background: #fdebd3; }
     hdld_ngan: 'Hợp đồng lao động từ 1 đến dưới 3 tháng',
     thuviec: 'Thử việc (hợp đồng thử việc riêng)',
     ngoai: 'Ngoài hợp đồng lao động (khoán, cộng tác viên, thù lao)',
+    quanly: 'Người quản lý không hưởng lương (HĐQT, điều hành)',
   };
 
   const INSURED = {
@@ -178,7 +180,25 @@ td.off, th.off { background: #fdebd3; }
     return round(tax);
   }
 
+  // Người quản lý không hưởng lương: tự đóng BHXH 25% và BHYT 4,5% trên mức đã chọn (mặc định mức thấp nhất).
+  function computeManager(emp, month, settings) {
+    const p = legalFor(month, settings.overrides);
+    const ins = { base: 0, empBHXH: 0, empBHYT: 0, empBHTN: 0, coBHXH: 0, coBHYT: 0, coBHTN: 0, kpcd: 0 };
+    if ((emp.insured || 'du') === 'du') {
+      ins.base = Math.min(Math.max(num(emp.insBase), p.baseSalary), 20 * p.baseSalary);
+      ins.empBHXH = round(ins.base * p.mgrBHXH);
+      ins.empBHYT = round(ins.base * p.mgrBHYT);
+    }
+    const empIns = ins.empBHXH + ins.empBHYT;
+    const zero = ['std', 'paid', 'work', 'duty', 'otHours', 'salary', 'allowIns', 'allowLunch', 'allowOther', 'allowFree', 'dutyPay', 'otPay', 'nightPay', 'bonus', 'gross', 'coIns', 'kpcd', 'dues', 'exempt', 'deduction', 'assessable', 'pit', 'otherDeduct', 'advance', 'companyCost'];
+    return Object.assign(Object.fromEntries(zero.map((k) => [k, 0])), {
+      ins, empIns, net: -empIns,
+      warnings: empIns ? ['Người quản lý không hưởng lương: thu lại tiền bảo hiểm (thực lĩnh âm).'] : [],
+    });
+  }
+
   function compute(emp, att, month, settings) {
+    if (emp.type === 'quanly') return computeManager(emp, month, settings || {});
     att = att || {};
     settings = settings || {};
     const p = legalFor(month, settings.overrides);
@@ -579,6 +599,28 @@ td.off, th.off { background: #fdebd3; }
   }
 
   // ---------- cổ đông ----------
+  // Ghép cổ đông với người trong bảng lương theo CCCD/MST, không có thì theo đúng họ tên.
+  function holderIncome(year) {
+    const key = (x) => String(x || '').trim().toLowerCase();
+    const same = (h, e) => (key(h.taxId) && key(e.taxId) ? key(h.taxId) === key(e.taxId) : key(h.name) === key(e.name));
+    return db.holders.map((h) => {
+      const t = { name: h.name, works: db.employees.some((e) => same(h, e)), gross: 0, ins: 0, pit: 0, net: 0, div: 0, divTax: 0 };
+      for (const m of Object.keys(db.payrolls).filter((k) => k.startsWith(year)))
+        for (const { emp, r } of db.payrolls[m].rows) if (same(h, emp)) { t.gross += r.gross; t.ins += r.empIns; t.pit += r.pit; t.net += r.net; }
+      for (const d of db.dividends.filter((x) => x.date.startsWith(year)))
+        for (const r of d.rows) if (r.id === h.id) { t.div += r.gross; t.divTax += r.tax; }
+      return t;
+    });
+  }
+  function holderTable() {
+    const year = month.slice(0, 4);
+    if (!db.holders.length) return '';
+    return `<h3>Thu nhập của cổ đông năm ${year} (lương từ các tháng đã chốt, cổ tức theo ngày chia)</h3>
+      <p class="note">Cổ đông có đi làm được nhận ra khi CCCD/MST (hoặc họ tên) trùng với tab Nhân sự.</p>
+      <div class="scroll"><table><tr><th>Cổ đông</th><th>Đi làm</th><th>Lương, thù lao</th><th>BH đã trừ</th><th>Thuế lương</th><th>Lương thực lĩnh</th><th>Cổ tức</th><th>Thuế cổ tức</th><th>Tổng thực nhận</th></tr>
+      ${holderIncome(year).map((t) => `<tr><td>${esc(t.name)}</td><td>${t.works ? 'Có' : '—'}</td>${[t.gross, t.ins, t.pit, t.net, t.div, t.divTax, t.net + t.div - t.divTax].map((v) => `<td class="r">${money(v)}</td>`).join('')}</tr>`).join('')}</table></div>`;
+  }
+
   function viewHolders() {
     const h = editing && (db.holders.find((x) => x.id === editing) || { id: 'new' });
     const totalShares = db.holders.reduce((a, x) => a + (+x.shares || 0), 0);
@@ -586,8 +628,9 @@ td.off, th.off { background: #fdebd3; }
       ${!h ? '' : `<form id="holderForm" class="card"><div class="grid">${field('Họ tên', 'name', h.name, 'text', 'required')}${num('shares', 'Số cổ phần', h.shares)}${field('CCCD / MST', 'taxId', h.taxId)}${field('Ngân hàng', 'bank', h.bank)}${field('Số tài khoản', 'account', h.account)}</div>
         <p><button class="primary">Lưu</button> <button type="button" data-act="cancel">Huỷ</button> ${h.id !== 'new' ? `<button type="button" class="danger" data-act="delHolder" data-id="${h.id}">Xoá</button>` : ''}</p></form>`}
       <div class="scroll"><table><tr><th>Cổ đông</th><th>Số cổ phần</th><th>Tỷ lệ</th><th></th></tr>${db.holders.map((x) => `<tr><td>${esc(x.name)}</td><td class="r">${money(x.shares)}</td><td class="r">${totalShares ? (100 * x.shares / totalShares).toFixed(2) : 0}%</td><td><button data-act="edit" data-id="${x.id}">Sửa</button></td></tr>`).join('') || '<tr><td colspan="4">Chưa có cổ đông.</td></tr>'}</table></div>
+      ${holderTable()}
       <form id="divForm" class="card"><h3>Chia cổ tức (thuế TNCN 5%)</h3>
-        <p class="note">Công ty cổ phần chỉ được trả cổ tức từ lợi nhuận sau thuế, sau khi hoàn thành nghĩa vụ thuế, trích quỹ, bù lỗ và vẫn trả đủ nợ đến hạn; cần nghị quyết Đại hội đồng cổ đông. Cổ tức không phải tiền lương. Cổ đông đi làm thì thêm ở tab Nhân sự để nhận lương; thù lao HĐQT không có hợp đồng lao động thì chọn loại "Ngoài hợp đồng".</p>
+        <p class="note">Công ty cổ phần chỉ được trả cổ tức từ lợi nhuận sau thuế, sau khi hoàn thành nghĩa vụ thuế, trích quỹ, bù lỗ và vẫn trả đủ nợ đến hạn; cần nghị quyết Đại hội đồng cổ đông. Cổ tức không phải tiền lương. Cổ đông đi làm thì thêm ở tab Nhân sự để nhận lương; thù lao HĐQT không có hợp đồng lao động thì chọn loại "Ngoài hợp đồng"; người quản lý không hưởng lương thì chọn "Người quản lý không hưởng lương".</p>
         <div class="grid">${field('Ngày chia', 'date', today(), 'date', 'required')}${field('Nội dung', 'note', 'Cổ tức năm ' + (+month.slice(0, 4) - 1))}${field('Tổng cổ tức trước thuế', 'total', '', 'number', 'min="1" required')}</div>
         <p><button class="primary">Lập bảng chia</button></p></form>
       ${db.dividends.slice().reverse().map((d) => `<div class="card"><b>${esc(d.note)}</b> · ${esc(d.date)} · Tổng ${money(d.total)}
@@ -670,7 +713,7 @@ td.off, th.off { background: #fdebd3; }
     fill: () => {
       for (const e of db.employees.filter((x) => x.active !== false)) {
         // Người trả theo ngày công (cộng tác viên) phải chấm tay.
-        if (e.salaryMode === 'ngay') continue;
+        if (e.salaryMode === 'ngay' || e.type === 'quanly') continue;
         const a = record(e.id);
         for (let d = 1; d <= E.daysInMonth(month); d++) {
           if (a.days[d] || db.settings.restDays.includes(E.weekday(month, d))) continue;
