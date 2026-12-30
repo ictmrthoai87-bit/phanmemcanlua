@@ -320,7 +320,8 @@ tr.check-row td { background: #fff4c2; }
     const contract = emp.type === 'hdld' || emp.type === 'hdld_ngan';
     const insMode = contract ? emp.insured || 'du' : 'khong';
     let insBase = num(emp.insBase) || monthlyContract + num(emp.allowIns);
-    const notPaidDays = std - s.paid;
+    // Trả theo giờ/ngày có thể làm theo lịch bán thời gian, nên ô trống không phải là nghỉ không lương.
+    const notPaidDays = byHour || daily ? Object.values(att.days || {}).filter((c) => CODES[c] && CODES[c].paid === 0).length : std - s.paid;
     const skipMonth = insMode !== 'khong' && s.marked > 0 && notPaidDays >= 14;
     if (skipMonth) warnings.push('Nghỉ không hưởng lương từ 14 ngày làm việc: tháng này không đóng bảo hiểm.');
 

@@ -201,3 +201,12 @@ test('mốc áp dụng: tăng đơn giá và nâng bằng giữa năm', () => {
   const rate = (m) => E.yearConfig(e, m, s).rate;
   assert.deepEqual([rate('2026-12'), rate('2027-06'), rate('2027-07'), rate('2027-09')], [0, 100000, 120000, 180000]);
 });
+
+test('bán thời gian theo giờ: ngày không xếp lịch không tính là nghỉ không lương', () => {
+  const e = emp({ type: 'hdld_ngan', salaryMode: 'gio', baseSalary: 40000, insBase: 6000000 });
+  const days = {};
+  for (let d = 1; d <= 10; d++) days[d] = 'X';
+  assert.equal(E.compute(e, { days, hours: 80 }, '2026-12', settings).empIns, 630000);
+  for (let d = 11; d <= 24; d++) days[d] = 'KL';
+  assert.equal(E.compute(e, { days, hours: 80 }, '2026-12', settings).empIns, 0);
+});
