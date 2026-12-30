@@ -85,6 +85,16 @@
     return n;
   }
 
+  // Cấu hình giờ làm theo năm: lấy năm của kỳ lương, chưa khai thì theo năm gần nhất trước đó.
+  function yearConfig(emp, month) {
+    const all = emp.years || {};
+    const pick = (field) => {
+      const year = Object.keys(all).filter((y) => y <= month.slice(0, 4) && num(all[y][field]) > 0).sort().pop();
+      return year ? num(all[year][field]) : 0;
+    };
+    return { hoursPerDay: pick('hours'), rate: pick('rate') };
+  }
+
   function summarize(att) {
     let paid = 0, work = 0, marked = 0;
     for (const code of Object.values((att && att.days) || {})) {
@@ -145,8 +155,13 @@
     const workRatio = std ? Math.min(s.work / std, 1) : 0;
 
     const byHour = emp.salaryMode === 'gio';
-    const hours = num(att.hours);
-    const rate = num(emp.baseSalary);
+    const year = yearConfig(emp, month);
+    const perDay = year.hoursPerDay || 8;
+    // Không nhập tay thì giờ = ngày chấm công × giờ mỗi ngày (chỉ khi đã khai giờ cho năm đó).
+    // Người có hợp đồng được tính cả ngày phép, lễ; người ngoài hợp đồng chỉ tính ngày đi làm.
+    const contractDays = emp.type === 'hdld' || emp.type === 'hdld_ngan' ? s.paid : s.work;
+    const hours = num(att.hours) || (byHour ? contractDays * year.hoursPerDay : 0);
+    const rate = (byHour && year.rate) || num(emp.baseSalary);
     const salary = round(byHour ? rate * hours : daily ? rate * paid : rate * ratio);
     const allowIns = round(num(emp.allowIns) * ratio);
     const allowLunch = round(num(emp.allowLunch) * workRatio);
@@ -154,8 +169,8 @@
     const allowFree = round(num(emp.allowFree) * ratio);
     const dutyPay = round(num(emp.dutyRate) * num(att.duty));
 
-    const monthlyContract = byHour ? rate * std * 8 : daily ? rate * std : rate;
-    const hourly = std ? (monthlyContract + num(emp.allowIns)) / std / 8 : 0;
+    const monthlyContract = byHour ? rate * std * perDay : daily ? rate * std : rate;
+    const hourly = std ? (monthlyContract + num(emp.allowIns)) / std / perDay : 0;
     let otHours = 0, otPay = 0;
     for (const [key, mult] of OT_FIELDS) {
       otHours += num(att[key]);
@@ -227,7 +242,7 @@
     const net = gross - empIns - dues - pit - otherDeduct - advance;
     if (net < 0) warnings.push('Thực lĩnh âm: kiểm tra lại tạm ứng và khấu trừ.');
     const byRevenueOnly = (num(emp.revenueRate) > 0 || cases.length > 0) && rate === 0;
-    if (byHour && hours === 0) warnings.push('Chưa nhập số giờ làm.');
+    if (byHour && hours === 0) warnings.push('Chưa có giờ làm: khai giờ mỗi ngày cho năm này rồi chấm công, hoặc nhập số giờ.');
     if (s.marked === 0 && !fixed && !byHour && !byRevenueOnly) warnings.push('Chưa chấm công.');
     if (num(emp.revenueRate) > 0 && revenue === 0) warnings.push('Chưa nhập thực thu.');
     if (contract && byRevenueOnly && !num(emp.insBase)) warnings.push('Hợp đồng lao động chỉ hưởng %: cần nhập "Mức đóng BH riêng" và bảo đảm không thấp hơn lương tối thiểu vùng.');
@@ -256,7 +271,7 @@
     });
   }
 
-  const api = { LEGAL, COMMON, TYPES, INSURED, CODES, OT_FIELDS, legalFor, daysInMonth, weekday, standardDays, summarize, progressiveTax, compute, dividends };
+  const api = { LEGAL, COMMON, TYPES, INSURED, CODES, OT_FIELDS, legalFor, daysInMonth, weekday, standardDays, yearConfig, summarize, progressiveTax, compute, dividends };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Engine = api;
 })(this);

@@ -128,7 +128,23 @@
       <td><button data-act="edit" data-id="${x.id}">Sửa</button></td></tr>`).join('');
     return `<div class="bar"><button class="primary" data-act="edit" data-id="new">+ Thêm người</button>
       ${db.employees.length ? '' : '<button data-act="demo">Nạp dữ liệu mẫu để dùng thử</button>'}</div>${form}
+      ${yearTable()}
       <div class="scroll"><table><tr><th>Mã</th><th>Họ tên</th><th>Chức danh</th><th>Bộ phận</th><th>Hợp đồng</th><th>Lương</th><th></th></tr>${rows || '<tr><td colspan="7">Chưa có ai.</td></tr>'}</table></div>`;
+  }
+
+  function yearTable() {
+    const year = month.slice(0, 4);
+    const list = db.employees.filter((e) => e.active !== false && e.type !== 'quanly');
+    if (!list.length) return '';
+    const input = (e, key, label) => {
+      const own = ((e.years || {})[year] || {})[key];
+      const inherited = E.yearConfig(e, month)[key === 'hours' ? 'hoursPerDay' : 'rate'];
+      return `<input type="number" min="0" step="any" ${key === 'hours' ? 'max="24"' : ''} data-year="${key}" data-id="${e.id}" value="${esc(own || '')}" placeholder="${inherited || (key === 'hours' ? 'chưa khai' : e.salaryMode === 'gio' ? +e.baseSalary || 0 : '')}" aria-label="${label} ${esc(e.name)}">`;
+    };
+    return `<div class="card"><h3>Giờ làm năm ${year} theo từng người</h3>
+      <p class="note">Đổi năm ở ô Kỳ lương. Để trống thì theo năm trước đó (số mờ). Đơn giá giờ chỉ dùng cho người trả "Theo giờ làm"; trống thì lấy ô Lương.</p>
+      <div class="scroll"><table><tr><th>Họ tên</th><th>Cách trả</th><th>Số giờ 1 ngày công</th><th>Đơn giá 1 giờ năm ${year} (đ)</th></tr>
+      ${list.map((e) => `<tr><td>${esc(e.name)}</td><td>${{ ngay: 'Theo ngày', gio: 'Theo giờ', khoan: 'Khoán' }[e.salaryMode] || 'Theo tháng'}</td><td>${input(e, 'hours', 'Giờ một ngày')}</td><td>${e.salaryMode === 'gio' ? input(e, 'rate', 'Đơn giá giờ') : '—'}</td></tr>`).join('')}</table></div></div>`;
   }
 
   // ---------- chấm công ----------
@@ -152,7 +168,8 @@
     const extra = [['hours', 'Số giờ làm (trả theo giờ)'], ['revenue', 'Thực thu (đ)'], ['duty', 'Số ca trực'], ['night', 'Giờ làm đêm (+30%)'], ...E.OT_FIELDS.map(([k, , l]) => [k, l]), ['bonus', 'Thưởng (đ)'], ['advance', 'Tạm ứng (đ)'], ['deduct', 'Khấu trừ khác (đ)']];
     const extraRows = emps.map((e) => {
       const a = data[e.id] || {};
-      return `<tr><td class="sticky">${esc(e.name)}</td>${extra.map(([k]) => `<td><input ${dis} type="number" min="0" step="any" data-field="${k}" data-id="${e.id}" value="${esc(a[k] || '')}"></td>`).join('')}</tr>`;
+      const auto = e.salaryMode === 'gio' ? E.compute(e, Object.assign({}, a, { hours: 0 }), month, db.settings).hours : 0;
+      return `<tr><td class="sticky">${esc(e.name)}</td>${extra.map(([k]) => `<td><input ${dis} type="number" min="0" step="any" data-field="${k}" data-id="${e.id}" value="${esc(a[k] || '')}" ${k === 'hours' && auto ? `placeholder="tự tính ${auto}"` : ''}></td>`).join('')}</tr>`;
     }).join('');
 
     return `<div class="bar">${snap ? '<b class="tag">Tháng đã chốt lương, không sửa được</b>' : '<button class="primary" data-act="fill">Điền tự động ngày đi làm và ngày lễ</button><button data-act="clearAtt">Xoá chấm công tháng</button>'}
@@ -540,7 +557,7 @@
     fill: () => {
       for (const e of db.employees.filter((x) => x.active !== false)) {
         // Người trả theo ngày công (cộng tác viên) phải chấm tay.
-        if (e.salaryMode === 'ngay' || e.salaryMode === 'gio' || e.type === 'quanly') continue;
+        if (e.salaryMode === 'ngay' || (e.salaryMode === 'gio' && !E.yearConfig(e, month).hoursPerDay) || e.type === 'quanly') continue;
         const a = record(e.id);
         for (let d = 1; d <= E.daysInMonth(month); d++) {
           if (a.days[d] || db.settings.restDays.includes(E.weekday(month, d))) continue;
@@ -647,7 +664,15 @@
       el.form.price.value = svc.price; el.form.pct.value = svc.pct;
       return;
     }
-    const { day, field: key, id, inday } = el.dataset;
+    const { day, field: key, id, inday, year: yearKey } = el.dataset;
+    if (yearKey) {
+      const emp = db.employees.find((x) => x.id === id);
+      const y = month.slice(0, 4);
+      emp.years = emp.years || {};
+      emp.years[y] = emp.years[y] || {};
+      emp.years[y][yearKey] = Math.min(Math.max(+el.value || 0, 0), yearKey === 'hours' ? 24 : Infinity);
+      save(); return render();
+    }
     if (inday) {
       const m = (db.internal[month] = db.internal[month] || {});
       const days = (m[id] = m[id] || {});

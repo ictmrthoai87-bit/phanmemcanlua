@@ -32,6 +32,7 @@ Chọn loại hợp đồng "Ngoài hợp đồng lao động" và cách trả "
 ## Trả theo giờ, ca chụp hình, PTTT
 
 - **Theo giờ:** chọn cách trả "Theo giờ làm", nhập đơn giá 1 giờ; mỗi tháng nhập số giờ ở bảng dưới tab Chấm công.
+- **Giờ làm theo năm:** tab Nhân sự, bảng "Giờ làm năm ..." khai số giờ mỗi ngày công và đơn giá giờ cho từng người (chọn năm ở ô Kỳ lương; năm chưa khai theo năm trước). Số giờ tháng = ngày chấm công × giờ mỗi ngày; nhập tay sẽ được ưu tiên. Giờ mỗi ngày cũng dùng để tính đơn giá làm thêm (mặc định 8).
 - **Ca chụp, PTTT:** tab **Ca chụp & PTTT**: lập danh mục (tên, giá, %), rồi nhập từng ca theo người. Tiền hưởng = số ca × giá × %. Một ca chia cho nhiều người (chính, phụ) thì tạo mỗi vai một dịch vụ với % riêng. Giá và % được lưu theo dòng đã nhập.
 - Cộng chung với lương cố định và % thực thu; tránh nhập trùng cùng một khoản thu ở cả hai.
 

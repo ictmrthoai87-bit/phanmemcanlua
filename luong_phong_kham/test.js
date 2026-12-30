@@ -175,3 +175,13 @@ test('báo cáo HIS: chọn đúng cột người thực hiện, ngày kèm gi�
   assert.deepEqual([r.empId, r.day, r.qty, r.errors.length], ['a', 3, 2, 0]);
   assert.equal(I.findColumns([['Mã BN', 'Họ tên', 'Tên dịch vụ']]), null);
 });
+
+test('giờ làm cấu hình theo nhân viên theo năm', () => {
+  const e = emp({ type: 'ngoai', salaryMode: 'gio', baseSalary: 100000, years: { 2026: { hours: 4 }, 2028: { hours: 6, rate: 120000 } } });
+  const days = { 1: 'X', 2: 'X', 3: 'N', 4: 'P' };
+  const r26 = E.compute(e, { days }, '2026-12', settings);
+  assert.deepEqual([r26.hours, r26.salary], [10, 1000000]);
+  assert.equal(E.compute(e, { days }, '2027-01', settings).hours, 10); // theo năm trước
+  assert.deepEqual(E.yearConfig(e, '2028-03'), { hoursPerDay: 6, rate: 120000 });
+  assert.equal(E.compute(e, { days, hours: 7 }, '2026-12', settings).hours, 7); // nhập tay được ưu tiên
+});
