@@ -126,21 +126,29 @@
   }
 
   // ---------- hiểu dữ liệu ----------
+  // Mỗi cột có các tên theo thứ tự ưu tiên (báo cáo HIS thường có nhiều cột người, nhiều cột ngày).
   const HEADERS = {
-    day: /^(ngay|ngay thuc hien|ngay lam)$/,
-    person: /^(nguoi (thuc hien|lam)|ten nguoi (thuc hien|lam)|bac si( thuc hien)?|bs( thuc hien)?|ktv|ho( va)? ten|nhan vien)$/,
-    service: /^((ten )?(dich vu|thu thuat|ky thuat|pttt)|noi dung)$/,
-    qty: /^(so (ca|luong)|sl)$/,
-    price: /^((don )?gia( 1 ca)?|thanh tien 1 ca)( \((d|vnd)\))?$/,
-    pct: /^(%|ty le|ti le|% (duoc )?huong|ty le %|% hoa hong)$/,
+    day: [/^(ngay|gio|thoi gian|ngay gio) (thuc hien|lam|tra ket qua|tra kq)$/, /^ngay( th)?$/],
+    person: [/^(ten )?(nguoi|bac si|bs|ktv|ky thuat vien|phau thuat vien|ptv)( thuc hien| lam)( chinh)?$/, /^ten nguoi (thuc hien|lam)$/, /^(bac si|bs|ktv|ky thuat vien|phau thuat vien|ptv)( chinh)?$/, /^(nhan vien|ho( va)? ten( nhan vien)?)$/],
+    service: [/^(ten )?(dich vu( ky thuat)?|dvkt|thu thuat|phau thuat|ky thuat|pttt)( thuc hien)?$/, /^noi dung$/],
+    qty: [/^(so (ca|luong|luot|lan)( thuc hien)?|sl( thuc hien)?|luot)$/],
+    price: [/^((don )?gia( dich vu| 1 ca)?|thanh tien 1 ca)( \((d|vnd)\))?$/],
+    pct: [/^(%|ty le|ti le|% (duoc )?huong|ty le %|% hoa hong)$/],
   };
 
   function findColumns(rows) {
     for (let i = 0; i < Math.min(rows.length, 15); i++) {
+      const titles = rows[i].map(plain);
+      const patientList = titles.some((t) => /^(ma (bn|benh nhan|y te)|ten benh nhan)$/.test(t));
       const cols = {};
-      rows[i].forEach((h, x) => {
-        for (const [key, re] of Object.entries(HEADERS)) if (cols[key] === undefined && re.test(plain(h))) cols[key] = x;
-      });
+      for (const [key, patterns] of Object.entries(HEADERS)) {
+        // Trong danh sách bệnh nhân, "Họ tên" là tên người bệnh, không phải người thực hiện.
+        const usable = key === 'person' && patientList ? patterns.slice(0, -1) : patterns;
+        for (const re of usable) {
+          const x = titles.findIndex((t) => re.test(t));
+          if (x >= 0) { cols[key] = x; break; }
+        }
+      }
       if (cols.person !== undefined && cols.service !== undefined) return { at: i, cols };
     }
     return null;
@@ -164,7 +172,7 @@
       const d = new Date(Date.UTC(1899, 11, 30) + Math.floor(v) * 86400000);
       return { day: d.getUTCDate(), month: d.toISOString().slice(0, 7) };
     }
-    const s = String(v).trim();
+    const s = String(v).trim().replace(/^\d{1,2}[:h]\d{2}(:\d{2})?\s+/, '').replace(/\s+\d{1,2}[:h]\d{2}(:\d{2})?$/, ''); // bỏ giờ kèm theo
     let m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s);
     if (m) return { day: +m[3], month: `${m[1]}-${pad(m[2])}` };
     m = /^(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{4}))?$/.exec(s); // ngày/tháng/năm kiểu Việt Nam

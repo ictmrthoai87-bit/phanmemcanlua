@@ -40,6 +40,7 @@ Chọn loại hợp đồng "Ngoài hợp đồng lao động" và cách trả "
 Tab **Nạp bảng kê & chứng từ**:
 - Nạp `.xlsx`, `.csv` hoặc dán từ Excel. Cột: Ngày, Người thực hiện, Dịch vụ, Số ca, Giá, %. Người được nhận theo mã nhân viên hoặc họ tên (bỏ qua dấu và học hàm); phải xem trước rồi mới nạp.
 - Ảnh, PDF (dưới 10 MB) lưu trong IndexedDB của trình duyệt, gán theo người chọn hoặc theo tên file, và đi kèm file sao lưu.
+- **Báo cáo HIS:** xuất ra Excel rồi nạp. Nhận các tên cột thường gặp (Bác sĩ/KTV thực hiện, Tên dịch vụ kỹ thuật, Số lượng/Số lượt, Ngày thực hiện). Mỗi dòng không có cột số lượng tính 1 lượt. Bảng xem trước có tổng lượt theo người và dịch vụ. Cột người bệnh không được đọc vào dữ liệu lương. Không nhận `.xls` cũ và báo cáo nhóm theo tên bác sĩ (tên nằm ở dòng tiêu đề nhóm).
 - Khi lưu PDF **có chữ**, phần mềm đọc bảng bên trong (cần dòng tiêu đề có "Người thực hiện" và "Dịch vụ") và hiện bảng xem trước. PDF scan và ảnh không được đọc (chưa có OCR). Bảng có ô xuống dòng hoặc trộn ô có thể đọc sai: đối chiếu tổng tiền trước khi nạp.
 
 ## Công nội bộ

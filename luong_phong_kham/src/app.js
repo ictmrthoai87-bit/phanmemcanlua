@@ -225,6 +225,25 @@
   }
   const monthLines = () => (locked() ? locked().rows.flatMap((x) => (x.r.cases || []).map((c) => Object.assign({ empName: x.emp.name }, c))) : db.cases[month] || []);
 
+  // Tổng lượt trong bảng đang xem trước, để đối chiếu với tổng trên báo cáo HIS.
+  function totals(items) {
+    const groups = new Map();
+    for (const i of items) {
+      const who = (db.employees.find((e) => e.id === i.empId) || {}).name || (i.person ? i.person + ' (chưa nhận ra)' : '(không ghi người)');
+      const key = who + '\u0000' + i.name;
+      const g = groups.get(key) || { who, name: i.name, all: 0, chosen: 0 };
+      const q = i.qty > 0 ? i.qty : 0;
+      g.all += q;
+      if (i.use && i.empId && !i.errors.length) g.chosen += q;
+      groups.set(key, g);
+    }
+    const list = [...groups.values()].sort((a, b) => a.who.localeCompare(b.who, 'vi') || a.name.localeCompare(b.name, 'vi'));
+    const sum = (k) => list.reduce((a, g) => a + g[k], 0);
+    return `<h3>Tổng lượt trong file (đối chiếu với HIS)</h3><div class="scroll"><table id="totals"><tr><th>Người thực hiện</th><th>Dịch vụ</th><th>Lượt trong file</th><th>Lượt sẽ nạp</th></tr>
+      ${list.map((g) => `<tr><td>${esc(g.who)}</td><td>${esc(g.name)}</td><td class="r">${g.all}</td><td class="r">${g.chosen}</td></tr>`).join('')}
+      <tr class="sum"><td colspan="2">Tổng cộng</td><td class="r">${sum('all')}</td><td class="r">${sum('chosen')}</td></tr></table></div>`;
+  }
+
   // ---------- nạp bảng kê, lưu chứng từ ----------
   let preview = null; // { month, items }
   let files = [];     // thông tin chứng từ (không giữ nội dung)
@@ -300,6 +319,7 @@
     const options = (sel) => `<option value="">-- chọn người --</option>${activePeople().map((e) => `<option value="${e.id}" ${e.id === sel ? 'selected' : ''}>${esc(e.name)}</option>`).join('')}`;
     const table = !shown ? '' : `<div class="card"><h3>Xem trước: kiểm tra rồi mới nạp</h3>
       <p class="note">Vàng: nhận gần đúng, cần xem lại. Đỏ: thiếu hoặc sai, chưa nạp được. Dòng trùng với số đã có được bỏ chọn sẵn.</p>
+      ${totals(shown)}
       <div class="scroll"><table><tr><th>Nạp</th><th>Dòng</th><th>Ngày</th><th>Tên trong file</th><th>Nhận là</th><th>Dịch vụ</th><th>Số ca</th><th>Giá</th><th>%</th><th>Tiền hưởng</th><th>Ghi chú</th></tr>
       ${shown.map((i, n) => {
         const bad = i.errors.length || !i.empId;
@@ -311,7 +331,7 @@
       }).join('')}</table></div>
       <p><button class="primary" data-act="doImport">Nạp các dòng đã chọn</button> <button data-act="dropImport">Bỏ</button></p></div>`;
     const input = locked() ? '<p><b class="tag">Tháng đã chốt lương, không nạp thêm ca được</b></p>' : `<div class="card"><h3>1. Nạp bảng kê ca đã thực hiện, tháng ${viMonth(month)}</h3>
-      <p class="note">Cột cần có: <b>Người thực hiện</b>, <b>Dịch vụ</b>; thêm Ngày, Số ca, Giá, %. Thiếu Giá và % thì lấy theo danh mục. Nhận file .xlsx, .csv (trang tính đầu tiên).</p>
+      <p class="note">Báo cáo xuất từ HIS nạp được ở đây. Cột cần có: <b>Người thực hiện</b>, <b>Dịch vụ</b> (hoặc tên tương đương); thêm Ngày, Số ca, Giá, %. Thiếu Giá và % thì lấy theo danh mục. Nhận file .xlsx, .csv (trang tính đầu tiên).</p>
       <p><label class="file">Chọn file bảng kê <input type="file" id="sheetFile" accept=".xlsx,.csv,.txt"></label> <button data-act="template">Tải file mẫu</button></p>
       <p><textarea id="pasteBox" rows="4" aria-label="Dán bảng kê" placeholder="Hoặc dán vùng đã copy từ Excel (cả dòng tiêu đề) vào đây"></textarea></p>
       <button data-act="paste">Đọc nội dung đã dán</button></div>`;
@@ -616,7 +636,7 @@
     if (el.id === 'restore') return restore(el.files[0]);
     if (el.id === 'sheetFile') return readSheet(el.files[0]);
     if (el.id === 'docFiles') return addDocs([...el.files], $('#docPerson').value);
-    if (el.dataset.pick !== undefined) { preview.items[el.dataset.pick].use = el.checked; return; }
+    if (el.dataset.pick !== undefined) { preview.items[el.dataset.pick].use = el.checked; return render(); }
     if (el.dataset.who !== undefined) {
       const item = preview.items[el.dataset.who];
       Object.assign(item, { empId: el.value, match: el.value ? 'dung' : '', use: !!el.value && !item.errors.length });

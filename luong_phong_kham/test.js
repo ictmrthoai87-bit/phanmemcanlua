@@ -165,3 +165,13 @@ test('dựng bảng từ vị trí chữ trong PDF', () => {
   ]);
   assert.deepEqual(rows, [['Ngày', 'Người thực hiện', 'Dịch vụ', 'Số ca'], ['5', 'Nguyễn Văn Mẫu', 'Chụp X-quang', '3']]);
 });
+
+test('báo cáo HIS: chọn đúng cột người thực hiện, ngày kèm giờ', () => {
+  const rows = [
+    ['Mã BN', 'Họ tên', 'Bác sĩ chỉ định', 'Ngày chỉ định', 'Ngày thực hiện', 'Bác sĩ thực hiện', 'Tên dịch vụ kỹ thuật', 'Số lượt'],
+    ['BN1', 'Trần Thị Lan', 'Ai Đó', '01/12/2026', '03/12/2026 08:30', 'Nguyễn Văn Mẫu', 'Chụp X-quang', 2],
+  ];
+  const [r] = I.analyze(rows, ctx);
+  assert.deepEqual([r.empId, r.day, r.qty, r.errors.length], ['a', 3, 2, 0]);
+  assert.equal(I.findColumns([['Mã BN', 'Họ tên', 'Tên dịch vụ']]), null);
+});

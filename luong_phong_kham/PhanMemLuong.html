@@ -573,21 +573,29 @@ tr.check-row td { background: #fff4c2; }
   }
 
   // ---------- hiểu dữ liệu ----------
+  // Mỗi cột có các tên theo thứ tự ưu tiên (báo cáo HIS thường có nhiều cột người, nhiều cột ngày).
   const HEADERS = {
-    day: /^(ngay|ngay thuc hien|ngay lam)$/,
-    person: /^(nguoi (thuc hien|lam)|ten nguoi (thuc hien|lam)|bac si( thuc hien)?|bs( thuc hien)?|ktv|ho( va)? ten|nhan vien)$/,
-    service: /^((ten )?(dich vu|thu thuat|ky thuat|pttt)|noi dung)$/,
-    qty: /^(so (ca|luong)|sl)$/,
-    price: /^((don )?gia( 1 ca)?|thanh tien 1 ca)( \((d|vnd)\))?$/,
-    pct: /^(%|ty le|ti le|% (duoc )?huong|ty le %|% hoa hong)$/,
+    day: [/^(ngay|gio|thoi gian|ngay gio) (thuc hien|lam|tra ket qua|tra kq)$/, /^ngay( th)?$/],
+    person: [/^(ten )?(nguoi|bac si|bs|ktv|ky thuat vien|phau thuat vien|ptv)( thuc hien| lam)( chinh)?$/, /^ten nguoi (thuc hien|lam)$/, /^(bac si|bs|ktv|ky thuat vien|phau thuat vien|ptv)( chinh)?$/, /^(nhan vien|ho( va)? ten( nhan vien)?)$/],
+    service: [/^(ten )?(dich vu( ky thuat)?|dvkt|thu thuat|phau thuat|ky thuat|pttt)( thuc hien)?$/, /^noi dung$/],
+    qty: [/^(so (ca|luong|luot|lan)( thuc hien)?|sl( thuc hien)?|luot)$/],
+    price: [/^((don )?gia( dich vu| 1 ca)?|thanh tien 1 ca)( \((d|vnd)\))?$/],
+    pct: [/^(%|ty le|ti le|% (duoc )?huong|ty le %|% hoa hong)$/],
   };
 
   function findColumns(rows) {
     for (let i = 0; i < Math.min(rows.length, 15); i++) {
+      const titles = rows[i].map(plain);
+      const patientList = titles.some((t) => /^(ma (bn|benh nhan|y te)|ten benh nhan)$/.test(t));
       const cols = {};
-      rows[i].forEach((h, x) => {
-        for (const [key, re] of Object.entries(HEADERS)) if (cols[key] === undefined && re.test(plain(h))) cols[key] = x;
-      });
+      for (const [key, patterns] of Object.entries(HEADERS)) {
+        // Trong danh sách bệnh nhân, "Họ tên" là tên người bệnh, không phải người thực hiện.
+        const usable = key === 'person' && patientList ? patterns.slice(0, -1) : patterns;
+        for (const re of usable) {
+          const x = titles.findIndex((t) => re.test(t));
+          if (x >= 0) { cols[key] = x; break; }
+        }
+      }
       if (cols.person !== undefined && cols.service !== undefined) return { at: i, cols };
     }
     return null;
@@ -611,7 +619,7 @@ tr.check-row td { background: #fff4c2; }
       const d = new Date(Date.UTC(1899, 11, 30) + Math.floor(v) * 86400000);
       return { day: d.getUTCDate(), month: d.toISOString().slice(0, 7) };
     }
-    const s = String(v).trim();
+    const s = String(v).trim().replace(/^\d{1,2}[:h]\d{2}(:\d{2})?\s+/, '').replace(/\s+\d{1,2}[:h]\d{2}(:\d{2})?$/, ''); // bỏ giờ kèm theo
     let m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s);
     if (m) return { day: +m[3], month: `${m[1]}-${pad(m[2])}` };
     m = /^(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{4}))?$/.exec(s); // ngày/tháng/năm kiểu Việt Nam
@@ -938,6 +946,25 @@ tr.check-row td { background: #fff4c2; }
   }
   const monthLines = () => (locked() ? locked().rows.flatMap((x) => (x.r.cases || []).map((c) => Object.assign({ empName: x.emp.name }, c))) : db.cases[month] || []);
 
+  // Tổng lượt trong bảng đang xem trước, để đối chiếu với tổng trên báo cáo HIS.
+  function totals(items) {
+    const groups = new Map();
+    for (const i of items) {
+      const who = (db.employees.find((e) => e.id === i.empId) || {}).name || (i.person ? i.person + ' (chưa nhận ra)' : '(không ghi người)');
+      const key = who + '\u0000' + i.name;
+      const g = groups.get(key) || { who, name: i.name, all: 0, chosen: 0 };
+      const q = i.qty > 0 ? i.qty : 0;
+      g.all += q;
+      if (i.use && i.empId && !i.errors.length) g.chosen += q;
+      groups.set(key, g);
+    }
+    const list = [...groups.values()].sort((a, b) => a.who.localeCompare(b.who, 'vi') || a.name.localeCompare(b.name, 'vi'));
+    const sum = (k) => list.reduce((a, g) => a + g[k], 0);
+    return `<h3>Tổng lượt trong file (đối chiếu với HIS)</h3><div class="scroll"><table id="totals"><tr><th>Người thực hiện</th><th>Dịch vụ</th><th>Lượt trong file</th><th>Lượt sẽ nạp</th></tr>
+      ${list.map((g) => `<tr><td>${esc(g.who)}</td><td>${esc(g.name)}</td><td class="r">${g.all}</td><td class="r">${g.chosen}</td></tr>`).join('')}
+      <tr class="sum"><td colspan="2">Tổng cộng</td><td class="r">${sum('all')}</td><td class="r">${sum('chosen')}</td></tr></table></div>`;
+  }
+
   // ---------- nạp bảng kê, lưu chứng từ ----------
   let preview = null; // { month, items }
   let files = [];     // thông tin chứng từ (không giữ nội dung)
@@ -1013,6 +1040,7 @@ tr.check-row td { background: #fff4c2; }
     const options = (sel) => `<option value="">-- chọn người --</option>${activePeople().map((e) => `<option value="${e.id}" ${e.id === sel ? 'selected' : ''}>${esc(e.name)}</option>`).join('')}`;
     const table = !shown ? '' : `<div class="card"><h3>Xem trước: kiểm tra rồi mới nạp</h3>
       <p class="note">Vàng: nhận gần đúng, cần xem lại. Đỏ: thiếu hoặc sai, chưa nạp được. Dòng trùng với số đã có được bỏ chọn sẵn.</p>
+      ${totals(shown)}
       <div class="scroll"><table><tr><th>Nạp</th><th>Dòng</th><th>Ngày</th><th>Tên trong file</th><th>Nhận là</th><th>Dịch vụ</th><th>Số ca</th><th>Giá</th><th>%</th><th>Tiền hưởng</th><th>Ghi chú</th></tr>
       ${shown.map((i, n) => {
         const bad = i.errors.length || !i.empId;
@@ -1024,7 +1052,7 @@ tr.check-row td { background: #fff4c2; }
       }).join('')}</table></div>
       <p><button class="primary" data-act="doImport">Nạp các dòng đã chọn</button> <button data-act="dropImport">Bỏ</button></p></div>`;
     const input = locked() ? '<p><b class="tag">Tháng đã chốt lương, không nạp thêm ca được</b></p>' : `<div class="card"><h3>1. Nạp bảng kê ca đã thực hiện, tháng ${viMonth(month)}</h3>
-      <p class="note">Cột cần có: <b>Người thực hiện</b>, <b>Dịch vụ</b>; thêm Ngày, Số ca, Giá, %. Thiếu Giá và % thì lấy theo danh mục. Nhận file .xlsx, .csv (trang tính đầu tiên).</p>
+      <p class="note">Báo cáo xuất từ HIS nạp được ở đây. Cột cần có: <b>Người thực hiện</b>, <b>Dịch vụ</b> (hoặc tên tương đương); thêm Ngày, Số ca, Giá, %. Thiếu Giá và % thì lấy theo danh mục. Nhận file .xlsx, .csv (trang tính đầu tiên).</p>
       <p><label class="file">Chọn file bảng kê <input type="file" id="sheetFile" accept=".xlsx,.csv,.txt"></label> <button data-act="template">Tải file mẫu</button></p>
       <p><textarea id="pasteBox" rows="4" aria-label="Dán bảng kê" placeholder="Hoặc dán vùng đã copy từ Excel (cả dòng tiêu đề) vào đây"></textarea></p>
       <button data-act="paste">Đọc nội dung đã dán</button></div>`;
@@ -1329,7 +1357,7 @@ tr.check-row td { background: #fff4c2; }
     if (el.id === 'restore') return restore(el.files[0]);
     if (el.id === 'sheetFile') return readSheet(el.files[0]);
     if (el.id === 'docFiles') return addDocs([...el.files], $('#docPerson').value);
-    if (el.dataset.pick !== undefined) { preview.items[el.dataset.pick].use = el.checked; return; }
+    if (el.dataset.pick !== undefined) { preview.items[el.dataset.pick].use = el.checked; return render(); }
     if (el.dataset.who !== undefined) {
       const item = preview.items[el.dataset.who];
       Object.assign(item, { empId: el.value, match: el.value ? 'dung' : '', use: !!el.value && !item.errors.length });
