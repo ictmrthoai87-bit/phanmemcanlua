@@ -85,13 +85,16 @@
     return n;
   }
 
-  // Cấu hình giờ làm theo năm: lấy năm của kỳ lương, chưa khai thì theo năm gần nhất trước đó.
-  function yearConfig(emp, month) {
-    const all = emp.years || {};
-    const pick = (field) => {
+  // Cấu hình giờ làm theo năm: mức riêng của người được ưu tiên, rồi đến mức theo bằng cấp.
+  // Năm chưa khai thì theo năm gần nhất trước đó.
+  function yearConfig(emp, month, settings) {
+    const byDegree = {};
+    for (const [y, table] of Object.entries((settings && settings.degreeRates) || {})) if (emp.degree && table[emp.degree]) byDegree[y] = table[emp.degree];
+    const latest = (all, field) => {
       const year = Object.keys(all).filter((y) => y <= month.slice(0, 4) && num(all[y][field]) > 0).sort().pop();
       return year ? num(all[year][field]) : 0;
     };
+    const pick = (field) => latest(emp.years || {}, field) || latest(byDegree, field);
     return { hoursPerDay: pick('hours'), rate: pick('rate') };
   }
 
@@ -155,7 +158,7 @@
     const workRatio = std ? Math.min(s.work / std, 1) : 0;
 
     const byHour = emp.salaryMode === 'gio';
-    const year = yearConfig(emp, month);
+    const year = yearConfig(emp, month, settings);
     const perDay = year.hoursPerDay || 8;
     // Không nhập tay thì giờ = ngày chấm công × giờ mỗi ngày (chỉ khi đã khai giờ cho năm đó).
     // Người có hợp đồng được tính cả ngày phép, lễ; người ngoài hợp đồng chỉ tính ngày đi làm.

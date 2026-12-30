@@ -185,3 +185,12 @@ test('giờ làm cấu hình theo nhân viên theo năm', () => {
   assert.deepEqual(E.yearConfig(e, '2028-03'), { hoursPerDay: 6, rate: 120000 });
   assert.equal(E.compute(e, { days, hours: 7 }, '2026-12', settings).hours, 7); // nhập tay được ưu tiên
 });
+
+test('đơn giá giờ theo bằng cấp, mức riêng được ưu tiên', () => {
+  const s = Object.assign({ degreeRates: { 2026: { 'Bác sĩ CKI': { hours: 8, rate: 200000 } } } }, settings);
+  const e = emp({ type: 'ngoai', salaryMode: 'gio', baseSalary: 50000, degree: 'Bác sĩ CKI' });
+  const att = { days: { 1: 'X', 2: 'X' } };
+  assert.equal(E.compute(e, att, '2026-12', s).salary, 16 * 200000);
+  assert.equal(E.compute(e, att, '2027-01', s).salary, 16 * 200000);
+  assert.equal(E.compute(Object.assign({}, e, { years: { 2026: { rate: 250000 } } }), att, '2026-12', s).salary, 16 * 250000);
+});
