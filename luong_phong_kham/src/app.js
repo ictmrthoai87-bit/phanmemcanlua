@@ -72,7 +72,7 @@
     if (locked()) return locked().rows;
     return db.employees.filter((e) => e.active !== false).map((e) => ({
       emp: Object.assign({}, e),
-      r: E.compute(e, Object.assign({}, (db.attendance[month] || {})[e.id], { cases: (db.cases[month] || []).filter((c) => c.empId === e.id) }), month, db.settings),
+      r: E.compute(e, Object.assign({}, (db.attendance[month] || {})[e.id], { cases: (db.cases[month] || []).filter((c) => c.empId === e.id).map((c) => Object.assign({}, c, { group: c.group || (db.services.find((x) => x.name === c.name) || {}).group })) }), month, db.settings),
     }));
   }
 
@@ -222,6 +222,7 @@
   }
 
   // ---------- ca chụp hình, phẫu thuật thủ thuật ----------
+  const GROUPS = { 'CĐHA': 'Chẩn đoán hình ảnh (CĐHA)', PTTT: 'Phẫu thuật, thủ thuật (PTTT)', 'Khác': 'Dịch vụ khác' };
   let lastCase = {};
   function viewCases() {
     const snap = locked();
@@ -242,9 +243,9 @@
           ${field('% được hưởng', 'pct', first.pct, 'number', 'min="0" max="100" step="any" required')}</div>
           <p><button class="primary">Thêm</button></p></form>`;
     return `<div class="bar"><button class="primary" data-act="edit" data-id="new">+ Thêm dịch vụ vào danh mục</button><button data-act="csvCases">Xuất Excel</button></div>
-      ${!s ? '' : `<form id="svcForm" class="card"><div class="grid">${field('Tên dịch vụ (vd: X-quang phổi; PTTT ... - người phụ)', 'name', s.name, 'text', 'required')}${num('price', 'Giá 1 ca (đ)', s.price)}${num('pct', '% được hưởng', s.pct)}</div>
+      ${!s ? '' : `<form id="svcForm" class="card"><div class="grid">${field('Tên dịch vụ (vd: X-quang phổi; PTTT ... - người phụ)', 'name', s.name, 'text', 'required')}${select('Nhóm', 'group', s.group || 'CĐHA', GROUPS)}${num('price', 'Giá 1 ca (đ)', s.price)}${num('pct', '% được hưởng', s.pct)}</div>
         <p><button class="primary">Lưu</button> <button type="button" data-act="cancel">Huỷ</button> ${s.id !== 'new' ? `<button type="button" class="danger" data-act="delSvc" data-id="${s.id}">Xoá</button>` : ''}</p></form>`}
-      <div class="scroll"><table><tr><th>Dịch vụ</th><th>Giá 1 ca</th><th>% hưởng</th><th>Tiền hưởng 1 ca</th><th></th></tr>${db.services.map((x) => `<tr><td>${esc(x.name)}</td><td class="r">${money(x.price)}</td><td class="r">${x.pct}%</td><td class="r">${money(x.price * x.pct / 100)}</td><td><button data-act="edit" data-id="${x.id}">Sửa</button></td></tr>`).join('') || '<tr><td colspan="5">Chưa có dịch vụ.</td></tr>'}</table></div>
+      <div class="scroll"><table><tr><th>Dịch vụ</th><th>Nhóm</th><th>Giá 1 ca</th><th>% hưởng</th><th>Tiền hưởng 1 ca</th><th></th></tr>${db.services.map((x) => `<tr><td>${esc(x.name)}</td><td>${esc(x.group || 'Khác')}</td><td class="r">${money(x.price)}</td><td class="r">${x.pct}%</td><td class="r">${money(x.price * x.pct / 100)}</td><td><button data-act="edit" data-id="${x.id}">Sửa</button></td></tr>`).join('') || '<tr><td colspan="6">Chưa có dịch vụ.</td></tr>'}</table></div>
       ${entry}
       <div class="scroll"><table><tr><th>Ngày</th><th>Người thực hiện</th><th>Dịch vụ</th><th>Số ca</th><th>Giá</th><th>%</th><th>Tiền hưởng</th><th></th></tr>
         ${lines.map((c) => `<tr><td>${c.day}</td><td>${esc(c.empName)}</td><td>${esc(c.name)}</td><td class="r">${c.qty}</td><td class="r">${money(c.price)}</td><td class="r">${c.pct}</td><td class="r">${money(amount(c))}</td><td>${snap ? '' : `<button data-act="delCase" data-id="${c.id}">Xoá</button>`}</td></tr>`).join('')}
@@ -387,7 +388,7 @@
   // ---------- tính & chi lương ----------
   const COLS = [
     ['Công', (r) => r.paid], ['Lương công', (r) => r.salary], ['Phụ cấp', (r) => r.allowIns + r.allowLunch + r.allowOther + r.allowFree],
-    ['Trực', (r) => r.dutyPay], ['Làm thêm/đêm', (r) => r.otPay + r.nightPay], ['Thưởng', (r) => r.bonus], ['Thực thu', (r) => r.revenue || 0], ['Lương theo %', (r) => r.commission || 0], ['Ca chụp, PTTT', (r) => r.casePay || 0], ['Tổng thu nhập', (r) => r.gross],
+    ['Trực', (r) => r.dutyPay], ['Làm thêm/đêm', (r) => r.otPay + r.nightPay], ['Thưởng', (r) => r.bonus], ['Thực thu', (r) => r.revenue || 0], ['Lương theo %', (r) => r.commission || 0], ['CĐHA %', (r) => r.cdhaPay || 0], ['PTTT %', (r) => r.ptttPay || 0], ['DV khác %', (r) => (r.casePay || 0) - (r.cdhaPay || 0) - (r.ptttPay || 0)], ['Tổng thu nhập', (r) => r.gross],
     ['BH người LĐ', (r) => r.empIns], ['Đoàn phí', (r) => r.dues], ['Thuế TNCN', (r) => r.pit], ['Tạm ứng', (r) => r.advance], ['Khấu trừ khác', (r) => r.otherDeduct], ['Thực lĩnh', (r) => r.net],
   ];
   const total = (rows, f) => rows.reduce((a, x) => a + f(x.r), 0);
@@ -533,7 +534,7 @@
       mk({ code: 'BS02', name: 'BS. Lê Văn Thử', title: 'Bác sĩ ngoài giờ', dept: 'Khám bệnh', type: 'ngoai', salaryMode: 'ngay', baseSalary: 1500000 }),
       mk({ code: 'LT01', name: 'Phạm Thị Thử', title: 'Lễ tân', dept: 'Hành chính', type: 'thuviec', baseSalary: 6000000 }),
     ];
-    db.services = [{ id: uid(), name: 'Chụp X-quang (ví dụ)', price: 150000, pct: 10 }, { id: uid(), name: 'Thủ thuật (ví dụ)', price: 2000000, pct: 20 }];
+    db.services = [{ id: uid(), name: 'Chụp X-quang (ví dụ)', group: 'CĐHA', price: 150000, pct: 10 }, { id: uid(), name: 'Thủ thuật (ví dụ)', group: 'PTTT', price: 2000000, pct: 20 }];
     db.holders = [{ id: uid(), name: 'Cổ đông A', shares: 6000 }, { id: uid(), name: 'Cổ đông B', shares: 4000 }];
   }
 
@@ -564,7 +565,7 @@
       const chosen = preview.items.filter((i) => i.use && i.empId && !i.errors.length);
       if (!chosen.length) return alert('Chưa chọn dòng nào hợp lệ.');
       const list = (db.cases[month] = db.cases[month] || []);
-      for (const i of chosen) list.push({ id: uid(), day: i.day, empId: i.empId, empName: db.employees.find((e) => e.id === i.empId).name, name: i.name, qty: i.qty, price: i.price, pct: i.pct });
+      for (const i of chosen) list.push({ id: uid(), day: i.day, empId: i.empId, empName: db.employees.find((e) => e.id === i.empId).name, name: i.name, group: i.group, qty: i.qty, price: i.price, pct: i.pct });
       const left = preview.items.length - chosen.length;
       preview = null;
       alert(`Đã nạp ${chosen.length} dòng.` + (left ? ` Bỏ lại ${left} dòng.` : ''));
@@ -767,7 +768,7 @@
       if (found) Object.assign(found, data); else list.push(Object.assign({ id: uid() }, data));
       editing = null;
     } else if (form.id === 'svcForm') {
-      const item = { name: data.name, price: +data.price || 0, pct: +data.pct || 0 };
+      const item = { name: data.name, group: data.group, price: +data.price || 0, pct: +data.pct || 0 };
       const found = db.services.find((x) => x.id === editing);
       if (found) Object.assign(found, item); else db.services.push(Object.assign({ id: uid() }, item));
       editing = null;
@@ -776,7 +777,7 @@
       const svc = db.services.find((x) => x.id === data.serviceId);
       if (locked() || !emp || !svc) return;
       lastCase = data;
-      (db.cases[month] = db.cases[month] || []).push({ id: uid(), day: +data.day, empId: emp.id, empName: emp.name, name: svc.name, qty: +data.qty, price: +data.price, pct: +data.pct });
+      (db.cases[month] = db.cases[month] || []).push({ id: uid(), day: +data.day, empId: emp.id, empName: emp.name, name: svc.name, group: svc.group, qty: +data.qty, price: +data.price, pct: +data.pct });
     } else if (form.id === 'divForm') {
       const rows = E.dividends(db.holders, +data.total);
       if (!rows.length) return alert('Hãy nhập cổ đông và số cổ phần trước.');

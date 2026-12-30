@@ -133,7 +133,7 @@
       ins.empBHYT = round(ins.base * p.mgrBHYT);
     }
     const empIns = ins.empBHXH + ins.empBHYT;
-    const zero = ['std', 'paid', 'work', 'duty', 'otHours', 'salary', 'allowIns', 'allowLunch', 'allowOther', 'allowFree', 'dutyPay', 'otPay', 'nightPay', 'bonus', 'revenue', 'commission', 'hours', 'casePay', 'gross', 'coIns', 'kpcd', 'dues', 'exempt', 'deduction', 'assessable', 'pit', 'otherDeduct', 'advance', 'companyCost'];
+    const zero = ['std', 'paid', 'work', 'duty', 'otHours', 'salary', 'allowIns', 'allowLunch', 'allowOther', 'allowFree', 'dutyPay', 'otPay', 'nightPay', 'bonus', 'revenue', 'commission', 'hours', 'casePay', 'cdhaPay', 'ptttPay', 'gross', 'coIns', 'kpcd', 'dues', 'exempt', 'deduction', 'assessable', 'pit', 'otherDeduct', 'advance', 'companyCost'];
     return Object.assign(Object.fromEntries(zero.map((k) => [k, 0])), {
       ins, empIns, net: -empIns, cases: [],
       warnings: empIns ? ['Người quản lý không hưởng lương: thu lại tiền bảo hiểm (thực lĩnh âm).'] : [],
@@ -192,6 +192,8 @@
     // Ca chụp hình, PTTT: mỗi dòng = số ca × giá × %. Giá và % lưu theo dòng nên đổi danh mục không sửa số cũ.
     const cases = (att.cases || []).map((c) => Object.assign({}, c, { amount: round(num(c.qty) * num(c.price) * num(c.pct) / 100) }));
     const casePay = cases.reduce((a, c) => a + c.amount, 0);
+    const ofGroup = (g) => cases.reduce((a, c) => a + (c.group === g ? c.amount : 0), 0);
+    const cdhaPay = ofGroup('CĐHA'), ptttPay = ofGroup('PTTT');
     const gross = salary + allowIns + allowLunch + allowOther + allowFree + dutyPay + otPay + nightPay + bonus + commission + casePay;
 
     // ---- Bảo hiểm ----
@@ -256,7 +258,7 @@
 
     return {
       std, paid: s.paid, work: s.work, duty: num(att.duty), otHours,
-      salary, allowIns, allowLunch, allowOther, allowFree, dutyPay, otPay, nightPay, bonus, revenue, commission, hours, casePay, cases, gross,
+      salary, allowIns, allowLunch, allowOther, allowFree, dutyPay, otPay, nightPay, bonus, revenue, commission, hours, casePay, cdhaPay, ptttPay, cases, gross,
       ins, empIns, coIns, kpcd: ins.kpcd, dues,
       exempt, deduction, assessable, pit, otherDeduct, advance, net,
       companyCost: gross + coIns + ins.kpcd,

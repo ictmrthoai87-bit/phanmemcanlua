@@ -210,3 +210,16 @@ test('bán thời gian theo giờ: ngày không xếp lịch không tính là ng
   for (let d = 11; d <= 24; d++) days[d] = 'KL';
   assert.equal(E.compute(e, { days, hours: 80 }, '2026-12', settings).empIns, 0);
 });
+
+test('bốn nhóm nhân viên đều được cộng % CĐHA và PTTT', () => {
+  const cases = [{ group: 'CĐHA', qty: 30, price: 150000, pct: 10 }, { group: 'PTTT', qty: 2, price: 2000000, pct: 20 }];
+  const run = (o, extra) => E.compute(emp(o), full('2026-12', Object.assign({ cases }, extra)), '2026-12', settings);
+  const out = [
+    run({ baseSalary: 20000000 }),
+    run({ baseSalary: 8000000 }),
+    run({ type: 'ngoai', salaryMode: 'khoan', baseSalary: 8000000 }),
+    run({ type: 'ngoai', salaryMode: 'gio', baseSalary: 50000 }, { hours: 160 }),
+  ];
+  for (const r of out) assert.deepEqual([r.cdhaPay, r.ptttPay], [450000, 800000]);
+  assert.deepEqual(out.map((r) => r.net), [18967500, 8410000, 8325000, 8325000]);
+});

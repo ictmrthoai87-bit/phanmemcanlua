@@ -214,7 +214,7 @@
       let pct = given('pct', svc ? +svc.pct : NaN);
       if (typeof get(r, 'pct') === 'number' && pct > 0 && pct < 1) pct = Math.round(pct * 10000) / 100; // ô định dạng % của Excel
       const item = {
-        line: head.at + 2 + i, person, name: svc ? svc.name : service, day: date.day,
+        line: head.at + 2 + i, person, name: svc ? svc.name : service, group: svc ? svc.group : undefined, day: date.day,
         qty: given('qty', 1), price: given('price', svc ? +svc.price : NaN), pct,
       };
       Object.assign(item, matchPerson(person, employees));
