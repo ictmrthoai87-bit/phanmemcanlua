@@ -76,8 +76,8 @@
   }
 
   // ---------- khung ----------
-  const TABS = [['employees', 'Nhân sự'], ['attendance', 'Chấm công'], ['internal', 'Công nội bộ'], ['cases', 'Ca chụp & PTTT'], ['payroll', 'Tính & chi lương'], ['holders', 'Cổ đông'], ['reports', 'Báo cáo'], ['settings', 'Cài đặt']];
-  const VIEWS = { employees: viewEmployees, attendance: viewAttendance, internal: viewInternal, cases: viewCases, payroll: viewPayroll, holders: viewHolders, reports: viewReports, settings: viewSettings };
+  const TABS = [['employees', 'Nhân sự'], ['attendance', 'Chấm công'], ['internal', 'Công nội bộ'], ['cases', 'Ca chụp & PTTT'], ['docs', 'Nạp bảng kê & chứng từ'], ['payroll', 'Tính & chi lương'], ['holders', 'Cổ đông'], ['reports', 'Báo cáo'], ['settings', 'Cài đặt']];
+  const VIEWS = { employees: viewEmployees, attendance: viewAttendance, internal: viewInternal, cases: viewCases, docs: viewDocs, payroll: viewPayroll, holders: viewHolders, reports: viewReports, settings: viewSettings };
 
   function render() {
     const scroll = [...document.querySelectorAll('.scroll')].map((x) => [x.scrollLeft, x.scrollTop]);
@@ -209,7 +209,120 @@
       ${entry}
       <div class="scroll"><table><tr><th>Ngày</th><th>Người thực hiện</th><th>Dịch vụ</th><th>Số ca</th><th>Giá</th><th>%</th><th>Tiền hưởng</th><th></th></tr>
         ${lines.map((c) => `<tr><td>${c.day}</td><td>${esc(c.empName)}</td><td>${esc(c.name)}</td><td class="r">${c.qty}</td><td class="r">${money(c.price)}</td><td class="r">${c.pct}</td><td class="r">${money(amount(c))}</td><td>${snap ? '' : `<button data-act="delCase" data-id="${c.id}">Xoá</button>`}</td></tr>`).join('')}
-        <tr class="sum"><td colspan="3">Tổng</td><td class="r">${lines.reduce((a, c) => a + c.qty, 0)}</td><td></td><td></td><td class="r">${money(lines.reduce((a, c) => a + amount(c), 0))}</td><td></td></tr></table></div>`;
+        <tr class="sum"><td colspan="3">Tổng</td><td class="r">${lines.reduce((a, c) => a + c.qty, 0)}</td><td></td><td></td><td class="r">${money(lines.reduce((a, c) => a + amount(c), 0))}</td><td></td></tr></table></div>${pivot(lines)}`;
+  }
+
+  // ---------- bảng tổng hợp người × dịch vụ ----------
+  function pivot(lines) {
+    if (!lines.length) return '';
+    const services = [...new Set(lines.map((c) => c.name))], people = new Map(lines.map((c) => [c.empId, c.empName]));
+    const sum = (f) => lines.filter(f).reduce((a, c) => a + Math.round(c.qty * c.price * c.pct / 100), 0);
+    const qty = (f) => lines.filter(f).reduce((a, c) => a + +c.qty, 0);
+    const cell = (f) => (qty(f) ? `${money(sum(f))} <small>(${qty(f)} ca)</small>` : '');
+    return `<h3>Tổng hợp theo người và dịch vụ, tháng ${viMonth(month)}</h3><div class="scroll"><table><tr><th>Người thực hiện</th>${services.map((s) => `<th>${esc(s)}</th>`).join('')}<th>Tổng</th></tr>
+      ${[...people].map(([id, name]) => `<tr><td>${esc(name)}</td>${services.map((s) => `<td class="r">${cell((c) => c.empId === id && c.name === s)}</td>`).join('')}<td class="r"><b>${cell((c) => c.empId === id)}</b></td></tr>`).join('')}
+      <tr class="sum"><td>Tổng</td>${services.map((s) => `<td class="r">${cell((c) => c.name === s)}</td>`).join('')}<td class="r">${cell(() => true)}</td></tr></table></div>`;
+  }
+  const monthLines = () => (locked() ? locked().rows.flatMap((x) => (x.r.cases || []).map((c) => Object.assign({ empName: x.emp.name }, c))) : db.cases[month] || []);
+
+  // ---------- nạp bảng kê, lưu chứng từ ----------
+  let preview = null; // { month, items }
+  let files = [];     // thông tin chứng từ (không giữ nội dung)
+  const activePeople = () => db.employees.filter((e) => e.active !== false && e.type !== 'quanly');
+
+  async function reloadFiles() {
+    try { files = (await window.Files.all()).map(({ blob, ...info }) => info); }
+    catch (e) { console.warn('Không mở được kho chứng từ', e); }
+    render();
+  }
+
+  // tables: [{ rows, source }] - một hoặc nhiều file, gộp chung một bảng xem trước.
+  function analyzeTables(tables) {
+    const items = [], problems = [];
+    const sig = (i) => [i.day, i.empId, window.Import.plain(i.name), i.qty, i.price, i.pct].join('|');
+    for (const { rows, source } of tables) {
+      const earlier = new Set(items.map(sig)); // cùng nội dung ở hai file khác nhau cũng coi là trùng
+      try {
+        const found = window.Import.analyze(rows, { employees: activePeople(), services: db.services, month, existing: db.cases[month] || [] });
+        if (!found.length) problems.push(`${source}: không có dòng dữ liệu dưới tiêu đề.`);
+        items.push(...found.map((i) => Object.assign(i, { source, duplicate: i.duplicate || (!!i.empId && earlier.has(sig(i))) }, { use: false })));
+      } catch (e) { problems.push(`${source}: ${e.message}`); }
+    }
+    items.forEach((i) => { i.use = !i.errors.length && !i.duplicate; });
+    if (items.length) preview = { month, items };
+    render();
+    if (problems.length) alert(problems.join('\n'));
+  }
+
+  async function readSheet(file) {
+    if (!file) return;
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      analyzeTables([{ source: file.name, rows: /\.xlsx?$/i.test(file.name) ? await window.Import.readXlsx(bytes) : window.Import.readText(new TextDecoder().decode(bytes)) }]);
+    } catch (e) { alert('Không đọc được file: ' + e.message); }
+  }
+
+  async function addDocs(list, empId) {
+    const skipped = [], tables = [], notes = [];
+    for (const file of list) {
+      if (!window.Files.TYPES.includes(file.type) || file.size > window.Files.MAX) { skipped.push(file.name); continue; }
+      // PDF có chữ: đọc luôn bảng kê bên trong.
+      if (file.type === 'application/pdf' && !locked()) {
+        try {
+          const rows = await window.Import.readPdf(new Uint8Array(await file.arrayBuffer()), window.pdfjsLib);
+          if (rows) tables.push({ source: file.name, rows });
+          else notes.push(`${file.name}: là bản scan/ảnh, không có chữ để nhận diện (vẫn được lưu).`);
+        } catch (e) { notes.push(`${file.name}: không đọc được nội dung (${e.message}), vẫn được lưu.`); }
+      }
+      if (files.some((f) => f.month === month && f.name === file.name && f.size === file.size)) { notes.push(`${file.name}: đã lưu trước đó, không lưu thêm bản nữa.`); continue; }
+      // Không chọn người thì nhận theo tên file, ví dụ "Nguyen Van Mau - phieu mo.pdf".
+      const stem = ' ' + window.Import.plain(file.name.replace(/\.\w+$/, '')).replace(/[_\-.]+/g, ' ') + ' ';
+      const found = db.employees.filter((e) => {
+        const n = window.Import.plain(e.name).replace(/^(bs|ths|ts|dd|ktv)\.? /, '');
+        return stem.includes(' ' + n + ' ') || (e.code && stem.includes(' ' + window.Import.plain(e.code) + ' '));
+      });
+      try {
+        await window.Files.put({ id: uid(), month, empId: empId || (found.length === 1 ? found[0].id : ''), name: file.name, type: file.type, size: file.size, date: today(), blob: file });
+      } catch (e) { alert('KHÔNG LƯU ĐƯỢC ' + file.name + ': ' + (e && e.message)); break; }
+    }
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+    if (skipped.length) notes.push('Bỏ qua (chỉ nhận PDF, JPG, PNG, WEBP, GIF dưới 10 MB): ' + skipped.join(', '));
+    await reloadFiles();
+    if (tables.length) analyzeTables(tables);
+    if (notes.length) alert(notes.join('\n'));
+  }
+
+  function viewDocs() {
+    const people = Object.fromEntries([['', '(chưa gán / tự nhận theo tên file)'], ...db.employees.map((e) => [e.id, e.name])]);
+    const nameOf = (id) => (db.employees.find((e) => e.id === id) || {}).name || '—';
+    const stale = preview && preview.month !== month;
+    const shown = preview && !stale ? preview.items : null;
+    const options = (sel) => `<option value="">-- chọn người --</option>${activePeople().map((e) => `<option value="${e.id}" ${e.id === sel ? 'selected' : ''}>${esc(e.name)}</option>`).join('')}`;
+    const table = !shown ? '' : `<div class="card"><h3>Xem trước: kiểm tra rồi mới nạp</h3>
+      <p class="note">Vàng: nhận gần đúng, cần xem lại. Đỏ: thiếu hoặc sai, chưa nạp được. Dòng trùng với số đã có được bỏ chọn sẵn.</p>
+      <div class="scroll"><table><tr><th>Nạp</th><th>Dòng</th><th>Ngày</th><th>Tên trong file</th><th>Nhận là</th><th>Dịch vụ</th><th>Số ca</th><th>Giá</th><th>%</th><th>Tiền hưởng</th><th>Ghi chú</th></tr>
+      ${shown.map((i, n) => {
+        const bad = i.errors.length || !i.empId;
+        const note = [...i.errors, i.empId ? '' : 'chưa nhận ra người', i.match === 'gan' ? 'tên gần đúng' : '', i.duplicate ? 'có thể đã nạp' : ''].filter(Boolean).join('; ');
+        const v = (x) => (Number.isFinite(x) ? money(x) : '?');
+        return `<tr class="${bad ? 'bad' : i.match === 'gan' || i.duplicate ? 'check-row' : ''}"><td><input type="checkbox" data-pick="${n}" ${i.use && !bad ? 'checked' : ''} ${i.errors.length ? 'disabled' : ''}></td>
+          <td title="${esc(i.source)}">${i.line}</td><td>${Number.isFinite(i.day) ? i.day : '?'}</td><td>${esc(i.person)}</td><td><select data-who="${n}">${options(i.empId)}</select></td><td>${esc(i.name)}</td>
+          <td class="r">${Number.isFinite(i.qty) ? i.qty : '?'}</td><td class="r">${v(i.price)}</td><td class="r">${Number.isFinite(i.pct) ? i.pct : '?'}</td><td class="r">${v(Math.round(i.qty * i.price * i.pct / 100))}</td><td>${esc(note)}</td></tr>`;
+      }).join('')}</table></div>
+      <p><button class="primary" data-act="doImport">Nạp các dòng đã chọn</button> <button data-act="dropImport">Bỏ</button></p></div>`;
+    const input = locked() ? '<p><b class="tag">Tháng đã chốt lương, không nạp thêm ca được</b></p>' : `<div class="card"><h3>1. Nạp bảng kê ca đã thực hiện, tháng ${viMonth(month)}</h3>
+      <p class="note">Cột cần có: <b>Người thực hiện</b>, <b>Dịch vụ</b>; thêm Ngày, Số ca, Giá, %. Thiếu Giá và % thì lấy theo danh mục. Nhận file .xlsx, .csv (trang tính đầu tiên).</p>
+      <p><label class="file">Chọn file bảng kê <input type="file" id="sheetFile" accept=".xlsx,.csv,.txt"></label> <button data-act="template">Tải file mẫu</button></p>
+      <p><textarea id="pasteBox" rows="4" aria-label="Dán bảng kê" placeholder="Hoặc dán vùng đã copy từ Excel (cả dòng tiêu đề) vào đây"></textarea></p>
+      <button data-act="paste">Đọc nội dung đã dán</button></div>`;
+    const docs = files.filter((f) => f.month === month);
+    return `${input}${stale ? `<p class="note">Bảng xem trước thuộc kỳ ${viMonth(preview.month)}; chọn lại kỳ đó để nạp.</p>` : ''}${table}
+      <div class="card"><h3>2. Lưu ảnh, PDF chứng từ tháng ${viMonth(month)}</h3>
+        <p class="note">Ảnh và PDF được lưu làm bằng chứng đối chiếu; PDF có chữ (xuất từ Excel, phần mềm phòng khám) được <b>đọc luôn</b> và hiện bảng xem trước ở trên. PDF scan và ảnh chỉ được lưu, không đọc chữ. Chứng từ có thông tin người bệnh: chỉ lưu khi cần và giữ kín file sao lưu.</p>
+        <div class="grid"><label>Gán cho<select id="docPerson">${Object.entries(people).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select></label>
+        <label>Chọn ảnh hoặc PDF (nhiều file)<input type="file" id="docFiles" multiple accept=".pdf,image/jpeg,image/png,image/webp,image/gif"></label></div>
+        <div class="scroll"><table><tr><th>Tên file</th><th>Người</th><th>Ngày lưu</th><th>Dung lượng</th><th></th></tr>${docs.map((f) => `<tr><td>${esc(f.name)}</td><td>${esc(nameOf(f.empId))}</td><td>${esc(f.date)}</td><td class="r">${money(f.size / 1024)} KB</td><td><button data-act="openDoc" data-id="${f.id}">Mở</button> <button class="danger" data-act="delDoc" data-id="${f.id}">Xoá</button></td></tr>`).join('') || '<tr><td colspan="5">Chưa có chứng từ.</td></tr>'}</table></div></div>
+      ${pivot(monthLines())}`;
   }
 
   // ---------- tính & chi lương ----------
@@ -380,6 +493,29 @@
       const rows = payrollRows().flatMap(({ emp, r }) => (r.cases || []).map((c) => [c.day, emp.name, c.name, +c.qty, +c.price, +c.pct, c.amount]));
       xlsx(`ca-chup-pttt-${month}.xlsx`, [['Ngày', 'Người thực hiện', 'Dịch vụ', 'Số ca', 'Giá', '%', 'Tiền hưởng'], ...rows.sort((a, b) => a[0] - b[0])]);
     },
+    paste: () => { const t = $('#pasteBox').value; if (t.trim()) analyzeTables([{ source: 'Nội dung dán', rows: window.Import.readText(t) }]); },
+    template: () => xlsx('mau-bang-ke.xlsx', [['Ngày', 'Người thực hiện', 'Dịch vụ', 'Số ca', 'Giá', '%'],
+      [1, (activePeople()[0] || {}).name || 'Nguyễn Văn A', (db.services[0] || {}).name || 'Chụp X-quang', 1, '', '']]),
+    dropImport: () => { preview = null; },
+    doImport: () => {
+      if (locked() || !preview || preview.month !== month) return;
+      const chosen = preview.items.filter((i) => i.use && i.empId && !i.errors.length);
+      if (!chosen.length) return alert('Chưa chọn dòng nào hợp lệ.');
+      const list = (db.cases[month] = db.cases[month] || []);
+      for (const i of chosen) list.push({ id: uid(), day: i.day, empId: i.empId, empName: db.employees.find((e) => e.id === i.empId).name, name: i.name, qty: i.qty, price: i.price, pct: i.pct });
+      const left = preview.items.length - chosen.length;
+      preview = null;
+      alert(`Đã nạp ${chosen.length} dòng.` + (left ? ` Bỏ lại ${left} dòng.` : ''));
+    },
+    openDoc: (id) => {
+      const tabRef = window.open('', '_blank'); // mở ngay khi bấm để không bị chặn
+      window.Files.get(id).then((f) => {
+        const url = URL.createObjectURL(f.blob);
+        if (tabRef) tabRef.location = url; else download(f.name, f.blob, f.type);
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+      });
+    },
+    delDoc: (id) => { if (confirm('Xoá chứng từ này? Không lấy lại được nếu chưa sao lưu.')) window.Files.remove(id).then(reloadFiles); },
     delDiv: (id) => { if (confirm('Xoá bảng chia cổ tức này?')) db.dividends = db.dividends.filter((x) => x.id !== id); },
     fill: () => {
       for (const e of db.employees.filter((x) => x.active !== false)) {
@@ -454,7 +590,17 @@
         for (const { emp, r } of db.payrolls[m].rows) out.push([viMonth(m), emp.code, emp.name, emp.taxId || '', r.gross, r.exempt, r.empIns, r.pit, r.net]);
       csv(`tong-hop-${year}.csv`, out);
     },
-    backup: () => download(`sao-luu-luong-${today()}.json`, JSON.stringify(db), 'application/json'),
+    backup: async () => {
+      try {
+        const docs = await Promise.all((await window.Files.all()).map(({ blob, ...info }) => new Promise((ok, fail) => {
+          const r = new FileReader();
+          r.onload = () => ok(Object.assign(info, { data: r.result }));
+          r.onerror = () => fail(r.error);
+          r.readAsDataURL(blob);
+        })));
+        download(`sao-luu-luong-${today()}.json`, JSON.stringify(Object.assign({}, db, { files: docs })), 'application/json');
+      } catch (e) { alert('Sao lưu lỗi: ' + (e && e.message)); }
+    },
   };
 
   document.addEventListener('click', (ev) => {
@@ -468,6 +614,14 @@
     const el = ev.target;
     if (el.id === 'month') { if (el.value) month = el.value; return render(); }
     if (el.id === 'restore') return restore(el.files[0]);
+    if (el.id === 'sheetFile') return readSheet(el.files[0]);
+    if (el.id === 'docFiles') return addDocs([...el.files], $('#docPerson').value);
+    if (el.dataset.pick !== undefined) { preview.items[el.dataset.pick].use = el.checked; return; }
+    if (el.dataset.who !== undefined) {
+      const item = preview.items[el.dataset.who];
+      Object.assign(item, { empId: el.value, match: el.value ? 'dung' : '', use: !!el.value && !item.errors.length });
+      return render();
+    }
     if (el.name === 'serviceId') { // đổi dịch vụ thì lấy giá và % theo danh mục
       const svc = db.services.find((x) => x.id === el.value);
       el.form.price.value = svc.price; el.form.pct.value = svc.pct;
@@ -494,15 +648,26 @@
   function restore(file) {
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onload = async () => {
       try {
         const data = JSON.parse(reader.result);
         if (data.version !== 1 || !Array.isArray(data.employees)) throw new Error('Không phải file sao lưu của phần mềm này.');
         // id được chèn vào HTML nên chỉ chấp nhận ký tự an toàn.
         const ids = [data.employees, data.holders || [], data.dividends || [], data.services || [], ...Object.values(data.cases || {}), ...Object.values(data.payrolls || {}).map((p) => p.rows.map((r) => r.emp))].flat().map((x) => x.id);
         if (ids.some((i) => !/^[\w-]+$/.test(i))) throw new Error('File sao lưu có mã không hợp lệ.');
+        const docs = data.files;
+        delete data.files;
+        if (docs && docs.some((f) => !/^[\w-]+$/.test(f.id) || !window.Files.TYPES.includes(f.type) || !String(f.data).startsWith(`data:${f.type};base64,`))) throw new Error('Chứng từ trong file sao lưu không hợp lệ.');
         if (!confirm('Thay toàn bộ dữ liệu hiện tại bằng file này?')) return;
-        db = normalize(data); save(); render();
+        if (docs) {
+          const list = docs.map(({ data: url, ...info }) => {
+            const bytes = Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), (c) => c.charCodeAt(0));
+            return Object.assign(info, { blob: new Blob([bytes], { type: info.type }) });
+          });
+          await window.Files.replace(list);
+        }
+        preview = null;
+        db = normalize(data); save(); await reloadFiles();
       } catch (e) { alert('Không phục hồi được: ' + e.message); }
     };
     reader.readAsText(file);
@@ -546,4 +711,5 @@
   });
 
   render();
+  reloadFiles();
 })();

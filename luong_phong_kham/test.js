@@ -125,3 +125,43 @@ test('lương giờ, ca chụp và PTTT theo giá', () => {
   assert.equal(r.pit, 625000);
   assert.equal(r.warnings.length, 0);
 });
+
+const I = require('./src/import.js');
+const X = require('./src/xlsx.js');
+const people = [{ id: 'a', code: 'BS01', name: 'BS. Nguyễn Văn Mẫu' }, { id: 'b', name: 'Trần Thị Lan' }, { id: 'c', name: 'Lê Thị Lân' }];
+const services = [{ name: 'Chụp X-quang', price: 150000, pct: 10 }];
+const ctx = { employees: people, services, month: '2026-12' };
+
+test('nhận tên người làm, không đoán khi mơ hồ', () => {
+  assert.deepEqual(I.matchPerson('nguyen van mau', people), { id: 'a', match: 'dung' });
+  assert.deepEqual(I.matchPerson('bs01', people), { id: 'a', match: 'dung' });
+  assert.deepEqual(I.matchPerson('BS Mẫu', people), { id: 'a', match: 'gan' });
+  assert.deepEqual(I.matchPerson('lan', people), { id: '', match: '' });
+  assert.equal(I.matchPerson('Lê Thị Lân', people).id, 'c');
+});
+
+test('đọc bảng dán từ Excel, bổ sung giá và % từ danh mục', () => {
+  const rows = I.readText('Ngày\tNgười thực hiện\tDịch vụ\tSố ca\tGiá\t%\n05/12/2026\tNguyễn Văn Mẫu\tchup x-quang\t3\t\t\n1\tTrần Thị Lan\tPTTT A\t1\t2.000.000\t20%\n05/11/2026\tTrần Thị Lan\tChụp X-quang\t1\t\t\nTổng\t\t\t5');
+  const out = I.analyze(rows, ctx);
+  assert.equal(out.length, 3);
+  assert.deepEqual([out[0].day, out[0].price, out[0].pct, out[0].errors.length], [5, 150000, 10, 0]);
+  assert.deepEqual([out[1].price, out[1].pct], [2000000, 20]);
+  assert.ok(out[2].errors.includes('khác kỳ lương đang chọn'));
+  const again = I.analyze(rows, Object.assign({ existing: [{ day: 5, empId: 'a', name: 'Chụp X-quang', qty: 3, price: 150000, pct: 10 }] }, ctx));
+  assert.ok(again[0].duplicate);
+});
+
+test('đọc lại được file xlsx', async () => {
+  const data = [['Ngày', 'Người thực hiện', 'Dịch vụ'], [2, 'A & <B>', 'x']];
+  assert.deepEqual(await I.readXlsx(X.build(data)), data);
+});
+
+test('dựng bảng từ vị trí chữ trong PDF', () => {
+  const t = (str, x, y, w) => ({ str, x, y, w, h: 10, page: 1 });
+  const rows = I.pdfRows([
+    t('BẢNG KÊ', 200, 800, 60),
+    t('Ngày', 40, 760, 25), t('Người thực hiện', 100, 760, 80), t('Dịch vụ', 260, 760, 40), t('Số ca', 400, 760, 28),
+    t('5', 50, 740, 6), t('Nguyễn Văn', 100, 740, 55), t('Mẫu', 158, 740, 22), t('Chụp X-quang', 240, 740, 70), t('3', 412, 740, 6),
+  ]);
+  assert.deepEqual(rows, [['Ngày', 'Người thực hiện', 'Dịch vụ', 'Số ca'], ['5', 'Nguyễn Văn Mẫu', 'Chụp X-quang', '3']]);
+});

@@ -35,6 +35,13 @@ Chọn loại hợp đồng "Ngoài hợp đồng lao động" và cách trả "
 - **Ca chụp, PTTT:** tab **Ca chụp & PTTT**: lập danh mục (tên, giá, %), rồi nhập từng ca theo người. Tiền hưởng = số ca × giá × %. Một ca chia cho nhiều người (chính, phụ) thì tạo mỗi vai một dịch vụ với % riêng. Giá và % được lưu theo dòng đã nhập.
 - Cộng chung với lương cố định và % thực thu; tránh nhập trùng cùng một khoản thu ở cả hai.
 
+## Nạp bảng kê và lưu chứng từ
+
+Tab **Nạp bảng kê & chứng từ**:
+- Nạp `.xlsx`, `.csv` hoặc dán từ Excel. Cột: Ngày, Người thực hiện, Dịch vụ, Số ca, Giá, %. Người được nhận theo mã nhân viên hoặc họ tên (bỏ qua dấu và học hàm); phải xem trước rồi mới nạp.
+- Ảnh, PDF (dưới 10 MB) lưu trong IndexedDB của trình duyệt, gán theo người chọn hoặc theo tên file, và đi kèm file sao lưu.
+- Khi lưu PDF **có chữ**, phần mềm đọc bảng bên trong (cần dòng tiêu đề có "Người thực hiện" và "Dịch vụ") và hiện bảng xem trước. PDF scan và ảnh không được đọc (chưa có OCR). Bảng có ô xuống dòng hoặc trộn ô có thể đọc sai: đối chiếu tổng tiền trước khi nạp.
+
 ## Công nội bộ
 
 Tab **Công nội bộ** là bảng theo dõi ngày đi làm (nhân sự và cổ đông), tách khỏi chấm công lương. Bảng này không tính tiền, không ảnh hưởng bảo hiểm và thuế. Tiền đã trả cho công việc vẫn phải vào bảng lương.

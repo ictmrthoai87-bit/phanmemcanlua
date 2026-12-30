@@ -38,6 +38,9 @@ td.off, th.off { background: #fdebd3; }
 .warnbox { border-color: #e3b266; }
 .ok { color: #1b7a3a; }
 .muted { opacity: .5; }
+textarea { width: 100%; font: inherit; padding: 6px 10px; border: 1px solid #bccbd0; border-radius: 6px; }
+tr.bad td { background: #fde3e1; }
+tr.check-row td { background: #fff4c2; }
 #printArea { display: none; }
 
 @media print {
