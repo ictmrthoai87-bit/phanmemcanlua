@@ -102,7 +102,7 @@
         ${field('Mã NV', 'code', e.code)}${field('Họ và tên', 'name', e.name, 'text', 'required')}
         ${field('Chức danh', 'title', e.title)}${field('Bộ phận', 'dept', e.dept)}
         ${select('Loại hợp đồng', 'type', e.type, E.TYPES)}${select('Bảo hiểm (chỉ với HĐLĐ)', 'insured', e.insured, E.INSURED)}
-        ${select('Cách trả lương', 'salaryMode', e.salaryMode || 'thang', { thang: 'Theo tháng', ngay: 'Theo ngày công' })}
+        ${select('Cách trả lương', 'salaryMode', e.salaryMode || 'thang', { thang: 'Theo tháng (chia theo công)', ngay: 'Theo ngày công', khoan: 'Khoán trọn tháng (không chia theo công)' })}
         ${num('baseSalary', 'Lương (tháng hoặc ngày)', e.baseSalary)}
         ${num('allowIns', 'Phụ cấp tính đóng BH (chức vụ, trách nhiệm, độc hại)', e.allowIns)}
         ${num('allowLunch', 'Ăn giữa ca (chi tiền, /tháng)', e.allowLunch)}

@@ -21,6 +21,10 @@ Cột "Chi lương" chỉ ghi nhận việc đã trả. Phần mềm không tự
 - Quản lý nhưng không hưởng lương: chọn loại "Người quản lý không hưởng lương". Phần mềm tính BHXH 25% + BHYT 4,5% do người đó chịu (mức đóng nhập ở "Mức đóng BH riêng", mặc định bằng lương cơ sở).
 - Chỉ góp vốn: chỉ thêm ở tab Cổ đông.
 
+## Thuê khoán tháng
+
+Chọn loại hợp đồng "Ngoài hợp đồng lao động" và cách trả "Khoán trọn tháng". Không đóng bảo hiểm; khấu trừ 10% khi từ 5 triệu trở lên, trừ khi có cam kết. Số tiền không đổi theo chấm công; muốn trừ thì nhập "Khấu trừ khác". Người làm có giờ giấc, chịu sự quản lý và nhận lương hằng tháng có thể bị coi là hợp đồng lao động và bị truy thu bảo hiểm.
+
 ## Công nội bộ
 
 Tab **Công nội bộ** là bảng theo dõi ngày đi làm (nhân sự và cổ đông), tách khỏi chấm công lương. Bảng này không tính tiền, không ảnh hưởng bảo hiểm và thuế. Tiền đã trả cho công việc vẫn phải vào bảng lương.

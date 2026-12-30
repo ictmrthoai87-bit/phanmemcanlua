@@ -135,12 +135,13 @@
     const warnings = [];
 
     const daily = emp.salaryMode === 'ngay';
+    const fixed = emp.salaryMode === 'khoan'; // trả trọn gói, không chia theo công
     let paid = s.paid;
-    if (!daily && paid > std) {
+    if (!daily && !fixed && paid > std) {
       warnings.push('Số công vượt công chuẩn; ngày làm thêm phải nhập ở ô giờ làm thêm.');
       paid = std;
     }
-    const ratio = std ? paid / std : 0;
+    const ratio = fixed ? 1 : std ? paid / std : 0;
     const workRatio = std ? Math.min(s.work / std, 1) : 0;
 
     const rate = num(emp.baseSalary);
@@ -218,7 +219,7 @@
     const advance = num(att.advance);
     const net = gross - empIns - dues - pit - otherDeduct - advance;
     if (net < 0) warnings.push('Thực lĩnh âm: kiểm tra lại tạm ứng và khấu trừ.');
-    if (s.marked === 0) warnings.push('Chưa chấm công.');
+    if (s.marked === 0 && !fixed) warnings.push('Chưa chấm công.');
 
     return {
       std, paid: s.paid, work: s.work, duty: num(att.duty), otHours,

@@ -208,12 +208,13 @@ td.off, th.off { background: #fdebd3; }
     const warnings = [];
 
     const daily = emp.salaryMode === 'ngay';
+    const fixed = emp.salaryMode === 'khoan'; // trả trọn gói, không chia theo công
     let paid = s.paid;
-    if (!daily && paid > std) {
+    if (!daily && !fixed && paid > std) {
       warnings.push('Số công vượt công chuẩn; ngày làm thêm phải nhập ở ô giờ làm thêm.');
       paid = std;
     }
-    const ratio = std ? paid / std : 0;
+    const ratio = fixed ? 1 : std ? paid / std : 0;
     const workRatio = std ? Math.min(s.work / std, 1) : 0;
 
     const rate = num(emp.baseSalary);
@@ -291,7 +292,7 @@ td.off, th.off { background: #fdebd3; }
     const advance = num(att.advance);
     const net = gross - empIns - dues - pit - otherDeduct - advance;
     if (net < 0) warnings.push('Thực lĩnh âm: kiểm tra lại tạm ứng và khấu trừ.');
-    if (s.marked === 0) warnings.push('Chưa chấm công.');
+    if (s.marked === 0 && !fixed) warnings.push('Chưa chấm công.');
 
     return {
       std, paid: s.paid, work: s.work, duty: num(att.duty), otHours,
@@ -488,7 +489,7 @@ td.off, th.off { background: #fdebd3; }
         ${field('Mã NV', 'code', e.code)}${field('Họ và tên', 'name', e.name, 'text', 'required')}
         ${field('Chức danh', 'title', e.title)}${field('Bộ phận', 'dept', e.dept)}
         ${select('Loại hợp đồng', 'type', e.type, E.TYPES)}${select('Bảo hiểm (chỉ với HĐLĐ)', 'insured', e.insured, E.INSURED)}
-        ${select('Cách trả lương', 'salaryMode', e.salaryMode || 'thang', { thang: 'Theo tháng', ngay: 'Theo ngày công' })}
+        ${select('Cách trả lương', 'salaryMode', e.salaryMode || 'thang', { thang: 'Theo tháng (chia theo công)', ngay: 'Theo ngày công', khoan: 'Khoán trọn tháng (không chia theo công)' })}
         ${num('baseSalary', 'Lương (tháng hoặc ngày)', e.baseSalary)}
         ${num('allowIns', 'Phụ cấp tính đóng BH (chức vụ, trách nhiệm, độc hại)', e.allowIns)}
         ${num('allowLunch', 'Ăn giữa ca (chi tiền, /tháng)', e.allowLunch)}

@@ -99,3 +99,12 @@ test('người quản lý không hưởng lương: tự đóng 29,5% trên mức
   assert.equal(r.net, -r.empIns);
   assert.equal(r.gross + r.coIns + r.pit, 0);
 });
+
+test('khoán tháng: trả trọn gói, không bảo hiểm, khấu trừ 10%', () => {
+  const r = E.compute(emp({ type: 'ngoai', salaryMode: 'khoan', baseSalary: 8000000 }), {}, '2026-12', settings);
+  assert.equal(r.gross, 8000000);
+  assert.equal(r.pit, 800000);
+  assert.equal(r.net, 7200000);
+  assert.equal(r.empIns + r.coIns, 0);
+  assert.equal(r.warnings.length, 0);
+});
