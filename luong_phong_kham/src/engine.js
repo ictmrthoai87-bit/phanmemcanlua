@@ -85,16 +85,19 @@
     return n;
   }
 
-  // Cấu hình giờ làm theo năm: mức riêng của người được ưu tiên, rồi đến mức theo bằng cấp.
-  // Năm chưa khai thì theo năm gần nhất trước đó.
+  // Mốc áp dụng: khoá "yyyy-mm" (khoá cũ chỉ có năm "yyyy" tính từ đầu năm).
+  // Lấy giá trị của mốc gần nhất không muộn hơn kỳ lương.
+  function latest(marks, month, read) {
+    const key = Object.keys(marks || {}).filter((k) => k <= month && read(marks[k])).sort().pop();
+    return key ? read(marks[key]) : undefined;
+  }
+  const degreeAt = (emp, month) => latest(emp.degreeChanges, month, (d) => d) || emp.degree || '';
+
+  // Mức riêng của người được ưu tiên, rồi đến mức theo bằng cấp đang có tại kỳ lương.
   function yearConfig(emp, month, settings) {
-    const byDegree = {};
-    for (const [y, table] of Object.entries((settings && settings.degreeRates) || {})) if (emp.degree && table[emp.degree]) byDegree[y] = table[emp.degree];
-    const latest = (all, field) => {
-      const year = Object.keys(all).filter((y) => y <= month.slice(0, 4) && num(all[y][field]) > 0).sort().pop();
-      return year ? num(all[year][field]) : 0;
-    };
-    const pick = (field) => latest(emp.years || {}, field) || latest(byDegree, field);
+    const degree = degreeAt(emp, month);
+    const pick = (field) => latest(emp.years, month, (m) => num(m[field]))
+      || latest(settings && settings.degreeRates, month, (t) => degree && t[degree] && num(t[degree][field])) || 0;
     return { hoursPerDay: pick('hours'), rate: pick('rate') };
   }
 
@@ -274,7 +277,7 @@
     });
   }
 
-  const api = { LEGAL, COMMON, TYPES, INSURED, CODES, OT_FIELDS, legalFor, daysInMonth, weekday, standardDays, yearConfig, summarize, progressiveTax, compute, dividends };
+  const api = { LEGAL, COMMON, TYPES, INSURED, CODES, OT_FIELDS, legalFor, daysInMonth, weekday, standardDays, yearConfig, degreeAt, summarize, progressiveTax, compute, dividends };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Engine = api;
 })(this);

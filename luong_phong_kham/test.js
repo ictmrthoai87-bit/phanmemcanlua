@@ -194,3 +194,10 @@ test('đơn giá giờ theo bằng cấp, mức riêng được ưu tiên', () =
   assert.equal(E.compute(e, att, '2027-01', s).salary, 16 * 200000);
   assert.equal(E.compute(Object.assign({}, e, { years: { 2026: { rate: 250000 } } }), att, '2026-12', s).salary, 16 * 250000);
 });
+
+test('mốc áp dụng: tăng đơn giá và nâng bằng giữa năm', () => {
+  const s = Object.assign({ degreeRates: { '2027-01': { BS: { hours: 8, rate: 100000 }, CKI: { rate: 150000 } }, '2027-07': { BS: { rate: 120000 }, CKI: { rate: 180000, hours: 8 } } } }, settings);
+  const e = { degree: 'BS', degreeChanges: { '2027-09': 'CKI' } };
+  const rate = (m) => E.yearConfig(e, m, s).rate;
+  assert.deepEqual([rate('2026-12'), rate('2027-06'), rate('2027-07'), rate('2027-09')], [0, 100000, 120000, 180000]);
+});

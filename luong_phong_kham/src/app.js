@@ -101,7 +101,8 @@
       <h3>${e.id === 'new' ? 'Thêm người' : 'Sửa: ' + esc(e.name)}</h3>
       <div class="grid">
         ${field('Mã NV', 'code', e.code)}${field('Họ và tên', 'name', e.name, 'text', 'required')}
-        ${field('Chức danh', 'title', e.title)}${select('Bằng cấp', 'degree', e.degree || '', Object.fromEntries([['', '(chưa ghi)'], ...db.settings.degrees.map((d) => [esc(d), d])]))}${field('Bộ phận', 'dept', e.dept)}
+        ${field('Chức danh', 'title', e.title)}${select('Bằng cấp', 'degree', e.degree || '', Object.fromEntries([['', '(chưa ghi)'], ...db.settings.degrees.map((d) => [esc(d), d])]))}
+        ${select('Bằng cấp mới (nếu có nâng bằng)', 'newDegree', '', Object.fromEntries([['', '(không đổi)'], ...db.settings.degrees.map((d) => [esc(d), d])]))}${field('Bằng mới áp dụng từ tháng', 'newDegreeFrom', '', 'month')}${field('Bộ phận', 'dept', e.dept)}
         ${select('Loại hợp đồng', 'type', e.type, E.TYPES)}${select('Bảo hiểm (chỉ với HĐLĐ)', 'insured', e.insured, E.INSURED)}
         ${select('Cách trả lương', 'salaryMode', e.salaryMode || 'thang', { thang: 'Theo tháng (chia theo công)', ngay: 'Theo ngày công', khoan: 'Khoán trọn tháng (không chia theo công)', gio: 'Theo giờ làm' })}
         ${num('baseSalary', 'Lương (tháng, ngày hoặc giờ)', e.baseSalary)}
@@ -116,6 +117,7 @@
         ${field('Mã số thuế / CCCD', 'taxId', e.taxId)}${field('Số sổ BHXH', 'siNo', e.siNo)}
         ${field('Ngân hàng', 'bank', e.bank)}${field('Số tài khoản', 'account', e.account)}
       </div>
+      ${Object.keys(e.degreeChanges || {}).length ? `<p class="note">Đã khai nâng bằng: ${Object.entries(e.degreeChanges).sort().map(([m, d]) => `${esc(d)} từ ${viMonth(m)} <button type="button" data-act="delDegree" data-id="${esc(m)}">Xoá mốc</button>`).join(' · ')}</p>` : ''}
       ${check('Giảm trừ bản thân tại công ty này', 'selfDeduction', e.selfDeduction !== false)}
       ${check('Có cam kết thu nhập chưa đến mức nộp thuế (không khấu trừ 10%)', 'commitment', e.commitment)}
       ${check('Là đoàn viên công đoàn (trừ đoàn phí)', 'unionMember', e.unionMember)}
@@ -134,31 +136,36 @@
       <div class="scroll"><table><tr><th>Mã</th><th>Họ tên</th><th>Chức danh</th><th>Bộ phận</th><th>Hợp đồng</th><th>Lương</th><th></th></tr>${rows || '<tr><td colspan="7">Chưa có ai.</td></tr>'}</table></div>`;
   }
 
+  function marks() {
+    const all = new Set(Object.keys(db.settings.degreeRates));
+    db.employees.forEach((e) => [e.years, e.degreeChanges].forEach((m) => Object.keys(m || {}).forEach((k) => all.add(k))));
+    const list = [...all].map((k) => (k.length === 4 ? k + '-01' : k)).filter((k) => /^\d{4}-\d{2}$/.test(k)).sort();
+    return list.length ? `<p class="note">Các mốc đã khai: ${[...new Set(list)].map((k) => `<button data-act="goMonth" data-id="${k}">${viMonth(k)}</button>`).join(' ')}</p>` : '';
+  }
   function degreeTable() {
-    const year = month.slice(0, 4);
     const input = (d, n, key, label) => {
-      const own = ((db.settings.degreeRates[year] || {})[d] || {})[key];
+      const own = ((db.settings.degreeRates[month] || {})[d] || {})[key];
       const inherited = E.yearConfig({ degree: d }, month, db.settings)[key === 'hours' ? 'hoursPerDay' : 'rate'];
       return `<input type="number" min="0" step="any" ${key === 'hours' ? 'max="24"' : ''} data-degkey="${key}" data-degree="${n}" value="${esc(own || '')}" placeholder="${inherited || 'chưa khai'}" aria-label="${label} ${esc(d)}">`;
     };
-    return `<div class="card"><h3>Giờ làm và đơn giá theo bằng cấp, năm ${year}</h3>
+    return `<div class="card"><h3>Giờ làm và đơn giá theo bằng cấp, áp dụng từ ${viMonth(month)}</h3>
+      ${marks()}
       <p class="note">Áp dụng cho mọi người có bằng cấp đó. Ai có mức riêng ở bảng theo từng người thì dùng mức riêng. Sửa danh sách bằng cấp ở tab Cài đặt.</p>
       <div class="scroll"><table><tr><th>Bằng cấp</th><th>Số người</th><th>Số giờ 1 ngày công</th><th>Đơn giá 1 giờ (đ)</th></tr>
-      ${db.settings.degrees.map((d, n) => `<tr><td>${esc(d)}</td><td class="r">${db.employees.filter((e) => e.active !== false && e.degree === d).length}</td><td>${input(d, n, 'hours', 'Giờ bằng cấp')}</td><td>${input(d, n, 'rate', 'Đơn giá bằng cấp')}</td></tr>`).join('')}</table></div></div>`;
+      ${db.settings.degrees.map((d, n) => `<tr><td>${esc(d)}</td><td class="r">${db.employees.filter((e) => e.active !== false && E.degreeAt(e, month) === d).length}</td><td>${input(d, n, 'hours', 'Giờ bằng cấp')}</td><td>${input(d, n, 'rate', 'Đơn giá bằng cấp')}</td></tr>`).join('')}</table></div></div>`;
   }
 
   function yearTable() {
-    const year = month.slice(0, 4);
     const list = db.employees.filter((e) => e.active !== false && e.type !== 'quanly');
     if (!list.length) return '';
     const input = (e, key, label) => {
-      const own = ((e.years || {})[year] || {})[key];
+      const own = ((e.years || {})[month] || {})[key];
       const inherited = E.yearConfig(e, month, db.settings)[key === 'hours' ? 'hoursPerDay' : 'rate'];
       return `<input type="number" min="0" step="any" ${key === 'hours' ? 'max="24"' : ''} data-year="${key}" data-id="${e.id}" value="${esc(own || '')}" placeholder="${inherited || (key === 'hours' ? 'chưa khai' : e.salaryMode === 'gio' ? +e.baseSalary || 0 : '')}" aria-label="${label} ${esc(e.name)}">`;
     };
-    return `<div class="card"><h3>Giờ làm năm ${year} theo từng người</h3>
-      <p class="note">Đổi năm ở ô Kỳ lương. Để trống thì theo mức của năm trước hoặc theo bằng cấp (số mờ). Đơn giá giờ chỉ dùng cho người trả "Theo giờ làm"; trống thì lấy ô Lương.</p>
-      <div class="scroll"><table><tr><th>Họ tên</th><th>Cách trả</th><th>Số giờ 1 ngày công</th><th>Đơn giá 1 giờ năm ${year} (đ)</th></tr>
+    return `<div class="card"><h3>Mức riêng từng người, áp dụng từ ${viMonth(month)}</h3>
+      <p class="note">Đổi mốc áp dụng ở ô Kỳ lương. Để trống thì theo mốc trước đó hoặc theo bằng cấp (số mờ). Đơn giá giờ chỉ dùng cho người trả "Theo giờ làm"; trống thì lấy ô Lương.</p>
+      <div class="scroll"><table><tr><th>Họ tên</th><th>Cách trả</th><th>Số giờ 1 ngày công</th><th>Đơn giá 1 giờ (đ)</th></tr>
       ${list.map((e) => `<tr><td>${esc(e.name)}</td><td>${{ ngay: 'Theo ngày', gio: 'Theo giờ', khoan: 'Khoán' }[e.salaryMode] || 'Theo tháng'}</td><td>${input(e, 'hours', 'Giờ một ngày')}</td><td>${e.salaryMode === 'gio' ? input(e, 'rate', 'Đơn giá giờ') : '—'}</td></tr>`).join('')}</table></div></div>`;
   }
 
@@ -540,6 +547,8 @@
       db.employees = db.employees.filter((x) => x.id !== id); editing = null;
     },
     delHolder: (id) => { if (confirm('Xoá cổ đông này?')) { db.holders = db.holders.filter((x) => x.id !== id); editing = null; } },
+    delDegree: (id) => { const emp = db.employees.find((x) => x.id === editing); if (emp && confirm('Xoá mốc nâng bằng này?')) delete emp.degreeChanges[id]; },
+    goMonth: (id) => { month = id; },
     delSvc: (id) => { if (confirm('Xoá dịch vụ này? Các ca đã nhập vẫn giữ nguyên.')) { db.services = db.services.filter((x) => x.id !== id); editing = null; } },
     delCase: (id) => { if (!locked() && confirm('Xoá dòng này?')) db.cases[month] = db.cases[month].filter((x) => x.id !== id); },
     csvCases: () => {
@@ -683,18 +692,17 @@
     const { day, field: key, id, inday, year: yearKey } = el.dataset;
     const { degkey, degree } = el.dataset;
     if (degkey) {
-      const y = month.slice(0, 4), name = db.settings.degrees[degree];
-      const table = (db.settings.degreeRates[y] = db.settings.degreeRates[y] || {});
+      const name = db.settings.degrees[degree];
+      const table = (db.settings.degreeRates[month] = db.settings.degreeRates[month] || {});
       table[name] = table[name] || {};
       table[name][degkey] = Math.min(Math.max(+el.value || 0, 0), degkey === 'hours' ? 24 : Infinity);
       save(); return render();
     }
     if (yearKey) {
       const emp = db.employees.find((x) => x.id === id);
-      const y = month.slice(0, 4);
       emp.years = emp.years || {};
-      emp.years[y] = emp.years[y] || {};
-      emp.years[y][yearKey] = Math.min(Math.max(+el.value || 0, 0), yearKey === 'hours' ? 24 : Infinity);
+      emp.years[month] = emp.years[month] || {};
+      emp.years[month][yearKey] = Math.min(Math.max(+el.value || 0, 0), yearKey === 'hours' ? 24 : Infinity);
       save(); return render();
     }
     if (inday) {
@@ -751,6 +759,11 @@
       for (const box of form.querySelectorAll('[type=checkbox]')) data[box.name] = box.checked;
       for (const input of form.querySelectorAll('[type=number]')) data[input.name] = +input.value || 0;
       const found = list.find((x) => x.id === editing);
+      if (form.id === 'empForm') {
+        if (data.newDegree && !data.newDegreeFrom) return alert('Hãy chọn tháng áp dụng cho bằng cấp mới.');
+        if (data.newDegree) data.degreeChanges = Object.assign({}, found && found.degreeChanges, { [data.newDegreeFrom]: data.newDegree });
+        delete data.newDegree; delete data.newDegreeFrom;
+      }
       if (found) Object.assign(found, data); else list.push(Object.assign({ id: uid() }, data));
       editing = null;
     } else if (form.id === 'svcForm') {
