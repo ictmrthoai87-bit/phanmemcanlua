@@ -6,7 +6,7 @@
   const blank = () => ({
     version: 1,
     settings: { company: 'Công ty Cổ phần Phòng khám ...', address: '', taxCode: '', region: 1, restDays: [0], kpcd: true, holidays: ['01-01', '04-30', '05-01', '09-02'], overrides: {} },
-    employees: [], attendance: {}, payrolls: {}, holders: [], dividends: [], internal: {},
+    employees: [], attendance: {}, payrolls: {}, holders: [], dividends: [], internal: {}, services: [], cases: {},
   });
 
   let db = load();
@@ -71,13 +71,13 @@
     if (locked()) return locked().rows;
     return db.employees.filter((e) => e.active !== false).map((e) => ({
       emp: Object.assign({}, e),
-      r: E.compute(e, (db.attendance[month] || {})[e.id], month, db.settings),
+      r: E.compute(e, Object.assign({}, (db.attendance[month] || {})[e.id], { cases: (db.cases[month] || []).filter((c) => c.empId === e.id) }), month, db.settings),
     }));
   }
 
   // ---------- khung ----------
-  const TABS = [['employees', 'Nhân sự'], ['attendance', 'Chấm công'], ['internal', 'Công nội bộ'], ['payroll', 'Tính & chi lương'], ['holders', 'Cổ đông'], ['reports', 'Báo cáo'], ['settings', 'Cài đặt']];
-  const VIEWS = { employees: viewEmployees, attendance: viewAttendance, internal: viewInternal, payroll: viewPayroll, holders: viewHolders, reports: viewReports, settings: viewSettings };
+  const TABS = [['employees', 'Nhân sự'], ['attendance', 'Chấm công'], ['internal', 'Công nội bộ'], ['cases', 'Ca chụp & PTTT'], ['payroll', 'Tính & chi lương'], ['holders', 'Cổ đông'], ['reports', 'Báo cáo'], ['settings', 'Cài đặt']];
+  const VIEWS = { employees: viewEmployees, attendance: viewAttendance, internal: viewInternal, cases: viewCases, payroll: viewPayroll, holders: viewHolders, reports: viewReports, settings: viewSettings };
 
   function render() {
     const scroll = [...document.querySelectorAll('.scroll')].map((x) => [x.scrollLeft, x.scrollTop]);
@@ -102,8 +102,8 @@
         ${field('Mã NV', 'code', e.code)}${field('Họ và tên', 'name', e.name, 'text', 'required')}
         ${field('Chức danh', 'title', e.title)}${field('Bộ phận', 'dept', e.dept)}
         ${select('Loại hợp đồng', 'type', e.type, E.TYPES)}${select('Bảo hiểm (chỉ với HĐLĐ)', 'insured', e.insured, E.INSURED)}
-        ${select('Cách trả lương', 'salaryMode', e.salaryMode || 'thang', { thang: 'Theo tháng (chia theo công)', ngay: 'Theo ngày công', khoan: 'Khoán trọn tháng (không chia theo công)' })}
-        ${num('baseSalary', 'Lương (tháng hoặc ngày)', e.baseSalary)}
+        ${select('Cách trả lương', 'salaryMode', e.salaryMode || 'thang', { thang: 'Theo tháng (chia theo công)', ngay: 'Theo ngày công', khoan: 'Khoán trọn tháng (không chia theo công)', gio: 'Theo giờ làm' })}
+        ${num('baseSalary', 'Lương (tháng, ngày hoặc giờ)', e.baseSalary)}
         ${num('allowIns', 'Phụ cấp tính đóng BH (chức vụ, trách nhiệm, độc hại)', e.allowIns)}
         ${num('allowLunch', 'Ăn giữa ca (chi tiền, /tháng)', e.allowLunch)}
         ${num('allowOther', 'Phụ cấp khác chịu thuế (xăng xe...)', e.allowOther)}
@@ -124,7 +124,7 @@
     </form>`;
     const rows = db.employees.map((x) => `<tr class="${x.active === false ? 'muted' : ''}">
       <td>${esc(x.code)}</td><td>${esc(x.name)}</td><td>${esc(x.title)}</td><td>${esc(x.dept)}</td>
-      <td>${esc(E.TYPES[x.type])}</td><td class="r">${money(x.baseSalary)}${x.salaryMode === 'ngay' ? '/ngày' : ''}</td>
+      <td>${esc(E.TYPES[x.type])}</td><td class="r">${money(x.baseSalary)}${x.salaryMode === 'ngay' ? '/ngày' : x.salaryMode === 'gio' ? '/giờ' : ''}</td>
       <td><button data-act="edit" data-id="${x.id}">Sửa</button></td></tr>`).join('');
     return `<div class="bar"><button class="primary" data-act="edit" data-id="new">+ Thêm người</button>
       ${db.employees.length ? '' : '<button data-act="demo">Nạp dữ liệu mẫu để dùng thử</button>'}</div>${form}
@@ -149,7 +149,7 @@
         <option></option>${Object.keys(E.CODES).map((c) => `<option ${a.days[d] === c ? 'selected' : ''}>${c}</option>`).join('')}</select></td>`).join('')}<td class="r"><b>${s.paid}</b></td></tr>`;
     }).join('');
 
-    const extra = [['revenue', 'Thực thu (đ)'], ['duty', 'Số ca trực'], ['night', 'Giờ làm đêm (+30%)'], ...E.OT_FIELDS.map(([k, , l]) => [k, l]), ['bonus', 'Thưởng (đ)'], ['advance', 'Tạm ứng (đ)'], ['deduct', 'Khấu trừ khác (đ)']];
+    const extra = [['hours', 'Số giờ làm (trả theo giờ)'], ['revenue', 'Thực thu (đ)'], ['duty', 'Số ca trực'], ['night', 'Giờ làm đêm (+30%)'], ...E.OT_FIELDS.map(([k, , l]) => [k, l]), ['bonus', 'Thưởng (đ)'], ['advance', 'Tạm ứng (đ)'], ['deduct', 'Khấu trừ khác (đ)']];
     const extraRows = emps.map((e) => {
       const a = data[e.id] || {};
       return `<tr><td class="sticky">${esc(e.name)}</td>${extra.map(([k]) => `<td><input ${dis} type="number" min="0" step="any" data-field="${k}" data-id="${e.id}" value="${esc(a[k] || '')}"></td>`).join('')}</tr>`;
@@ -182,10 +182,40 @@
       ${internalPeople().map((p) => `<tr><td class="sticky">${esc(p.name)}</td>${days.map((d) => `<td class="${off(d)}"><select data-inday="${d}" data-id="${p.id}" aria-label="Nội bộ ${esc(p.name)} ngày ${d}"><option></option>${Object.keys(INTERNAL).map((c) => `<option ${(data[p.id] || {})[d] === c ? 'selected' : ''}>${c}</option>`).join('')}</select></td>`).join('')}<td class="r"><b>${internalTotal(data[p.id])}</b></td></tr>`).join('')}</table></div>`;
   }
 
+  // ---------- ca chụp hình, phẫu thuật thủ thuật ----------
+  let lastCase = {};
+  function viewCases() {
+    const snap = locked();
+    const s = editing && (db.services.find((x) => x.id === editing) || { id: 'new' });
+    const emps = db.employees.filter((e) => e.active !== false && e.type !== 'quanly');
+    const lines = (snap ? snap.rows.flatMap((x) => (x.r.cases || []).map((c) => Object.assign({ empName: x.emp.name }, c))) : (db.cases[month] || []))
+      .slice().sort((a, b) => a.day - b.day);
+    const amount = (c) => Math.round(c.qty * c.price * c.pct / 100);
+    const first = db.services.find((x) => x.id === lastCase.serviceId) || db.services[0];
+    const entry = snap ? '<p><b class="tag">Tháng đã chốt lương, không nhập thêm được</b></p>'
+      : !emps.length || !first ? '<p class="note">Cần có nhân sự và ít nhất một dịch vụ trong danh mục.</p>'
+      : `<form id="caseForm" class="card"><h3>Nhập ca tháng ${viMonth(month)}</h3><div class="grid">
+          ${field('Ngày', 'day', lastCase.day || 1, 'number', `min="1" max="${E.daysInMonth(month)}" required`)}
+          ${select('Người thực hiện', 'empId', lastCase.empId, Object.fromEntries(emps.map((e) => [e.id, e.name])))}
+          ${select('Dịch vụ', 'serviceId', first.id, Object.fromEntries(db.services.map((x) => [x.id, x.name])))}
+          ${field('Số ca', 'qty', 1, 'number', 'min="1" step="any" required')}
+          ${field('Giá 1 ca (đ)', 'price', first.price, 'number', 'min="0" step="any" required')}
+          ${field('% được hưởng', 'pct', first.pct, 'number', 'min="0" max="100" step="any" required')}</div>
+          <p><button class="primary">Thêm</button></p></form>`;
+    return `<div class="bar"><button class="primary" data-act="edit" data-id="new">+ Thêm dịch vụ vào danh mục</button><button data-act="csvCases">Xuất Excel</button></div>
+      ${!s ? '' : `<form id="svcForm" class="card"><div class="grid">${field('Tên dịch vụ (vd: X-quang phổi; PTTT ... - người phụ)', 'name', s.name, 'text', 'required')}${num('price', 'Giá 1 ca (đ)', s.price)}${num('pct', '% được hưởng', s.pct)}</div>
+        <p><button class="primary">Lưu</button> <button type="button" data-act="cancel">Huỷ</button> ${s.id !== 'new' ? `<button type="button" class="danger" data-act="delSvc" data-id="${s.id}">Xoá</button>` : ''}</p></form>`}
+      <div class="scroll"><table><tr><th>Dịch vụ</th><th>Giá 1 ca</th><th>% hưởng</th><th>Tiền hưởng 1 ca</th><th></th></tr>${db.services.map((x) => `<tr><td>${esc(x.name)}</td><td class="r">${money(x.price)}</td><td class="r">${x.pct}%</td><td class="r">${money(x.price * x.pct / 100)}</td><td><button data-act="edit" data-id="${x.id}">Sửa</button></td></tr>`).join('') || '<tr><td colspan="5">Chưa có dịch vụ.</td></tr>'}</table></div>
+      ${entry}
+      <div class="scroll"><table><tr><th>Ngày</th><th>Người thực hiện</th><th>Dịch vụ</th><th>Số ca</th><th>Giá</th><th>%</th><th>Tiền hưởng</th><th></th></tr>
+        ${lines.map((c) => `<tr><td>${c.day}</td><td>${esc(c.empName)}</td><td>${esc(c.name)}</td><td class="r">${c.qty}</td><td class="r">${money(c.price)}</td><td class="r">${c.pct}</td><td class="r">${money(amount(c))}</td><td>${snap ? '' : `<button data-act="delCase" data-id="${c.id}">Xoá</button>`}</td></tr>`).join('')}
+        <tr class="sum"><td colspan="3">Tổng</td><td class="r">${lines.reduce((a, c) => a + c.qty, 0)}</td><td></td><td></td><td class="r">${money(lines.reduce((a, c) => a + amount(c), 0))}</td><td></td></tr></table></div>`;
+  }
+
   // ---------- tính & chi lương ----------
   const COLS = [
     ['Công', (r) => r.paid], ['Lương công', (r) => r.salary], ['Phụ cấp', (r) => r.allowIns + r.allowLunch + r.allowOther + r.allowFree],
-    ['Trực', (r) => r.dutyPay], ['Làm thêm/đêm', (r) => r.otPay + r.nightPay], ['Thưởng', (r) => r.bonus], ['Thực thu', (r) => r.revenue || 0], ['Lương theo %', (r) => r.commission || 0], ['Tổng thu nhập', (r) => r.gross],
+    ['Trực', (r) => r.dutyPay], ['Làm thêm/đêm', (r) => r.otPay + r.nightPay], ['Thưởng', (r) => r.bonus], ['Thực thu', (r) => r.revenue || 0], ['Lương theo %', (r) => r.commission || 0], ['Ca chụp, PTTT', (r) => r.casePay || 0], ['Tổng thu nhập', (r) => r.gross],
     ['BH người LĐ', (r) => r.empIns], ['Đoàn phí', (r) => r.dues], ['Thuế TNCN', (r) => r.pit], ['Tạm ứng', (r) => r.advance], ['Khấu trừ khác', (r) => r.otherDeduct], ['Thực lĩnh', (r) => r.net],
   ];
   const total = (rows, f) => rows.reduce((a, x) => a + f(x.r), 0);
@@ -222,9 +252,9 @@
     const line = (l, v, always) => (v || always ? `<tr><td>${l}</td><td class="r">${money(v)}</td></tr>` : '');
     return `<section class="slip"><p><b>${esc(s.company)}</b><br>${esc(s.address)}${s.taxCode ? ' · MST ' + esc(s.taxCode) : ''}</p>
       <h2>PHIẾU LƯƠNG THÁNG ${viMonth(month)}</h2>
-      <p>Họ tên: <b>${esc(emp.name)}</b> · Mã: ${esc(emp.code)} · ${esc(emp.title)} ${esc(emp.dept)}<br>${esc(E.TYPES[emp.type])}<br>Công hưởng lương: ${r.paid}/${r.std} · Ca trực: ${r.duty} · Giờ làm thêm: ${r.otHours}</p>
+      <p>Họ tên: <b>${esc(emp.name)}</b> · Mã: ${esc(emp.code)} · ${esc(emp.title)} ${esc(emp.dept)}<br>${esc(E.TYPES[emp.type])}<br>Công hưởng lương: ${r.paid}/${r.std}${emp.salaryMode === 'gio' ? ' · Giờ làm: ' + r.hours : ''} · Ca trực: ${r.duty} · Giờ làm thêm: ${r.otHours}</p>
       <table>
-        <tr><th colspan="2">Thu nhập</th></tr>${line('Lương theo công', r.salary, true)}${line('Phụ cấp tính đóng BH', r.allowIns)}${line('Ăn giữa ca', r.allowLunch)}${line('Phụ cấp khác', r.allowOther)}${line('Khoản miễn thuế', r.allowFree)}${line('Tiền trực', r.dutyPay)}${line('Làm thêm giờ', r.otPay)}${line('Phụ trội làm đêm', r.nightPay)}${line('Thưởng', r.bonus)}${r.commission ? line(`Theo thực thu ${money(r.revenue)} × ${emp.revenueRate}%`, r.commission) : ''}${line('<b>Tổng thu nhập</b>', r.gross, true)}
+        <tr><th colspan="2">Thu nhập</th></tr>${line('Lương theo công', r.salary, true)}${line('Phụ cấp tính đóng BH', r.allowIns)}${line('Ăn giữa ca', r.allowLunch)}${line('Phụ cấp khác', r.allowOther)}${line('Khoản miễn thuế', r.allowFree)}${line('Tiền trực', r.dutyPay)}${line('Làm thêm giờ', r.otPay)}${line('Phụ trội làm đêm', r.nightPay)}${line('Thưởng', r.bonus)}${(r.cases || []).map((c) => line(`${esc(c.name)}: ${c.qty} ca × ${money(c.price)} × ${c.pct}%`, c.amount)).join('')}${r.commission ? line(`Theo thực thu ${money(r.revenue)} × ${emp.revenueRate}%`, r.commission) : ''}${line('<b>Tổng thu nhập</b>', r.gross, true)}
         <tr><th colspan="2">Khấu trừ</th></tr>${line('BHXH (8%)', r.ins.empBHXH)}${line('BHYT (1,5%)', r.ins.empBHYT)}${line('BHTN (1%)', r.ins.empBHTN)}${line('Đoàn phí', r.dues)}${line('Thuế TNCN', r.pit, true)}${line('Tạm ứng', r.advance)}${line('Khấu trừ khác', r.otherDeduct)}
         <tr class="sum"><td>THỰC LĨNH</td><td class="r">${money(r.net)}</td></tr>
         <tr><th colspan="2">Công ty đóng thêm cho bạn</th></tr>${line('BHXH, BHYT, BHTN, TNLĐ', r.coIns, true)}
@@ -330,6 +360,7 @@
       mk({ code: 'BS02', name: 'BS. Lê Văn Thử', title: 'Bác sĩ ngoài giờ', dept: 'Khám bệnh', type: 'ngoai', salaryMode: 'ngay', baseSalary: 1500000 }),
       mk({ code: 'LT01', name: 'Phạm Thị Thử', title: 'Lễ tân', dept: 'Hành chính', type: 'thuviec', baseSalary: 6000000 }),
     ];
+    db.services = [{ id: uid(), name: 'Chụp X-quang (ví dụ)', price: 150000, pct: 10 }, { id: uid(), name: 'Thủ thuật (ví dụ)', price: 2000000, pct: 20 }];
     db.holders = [{ id: uid(), name: 'Cổ đông A', shares: 6000 }, { id: uid(), name: 'Cổ đông B', shares: 4000 }];
   }
 
@@ -343,11 +374,17 @@
       db.employees = db.employees.filter((x) => x.id !== id); editing = null;
     },
     delHolder: (id) => { if (confirm('Xoá cổ đông này?')) { db.holders = db.holders.filter((x) => x.id !== id); editing = null; } },
+    delSvc: (id) => { if (confirm('Xoá dịch vụ này? Các ca đã nhập vẫn giữ nguyên.')) { db.services = db.services.filter((x) => x.id !== id); editing = null; } },
+    delCase: (id) => { if (!locked() && confirm('Xoá dòng này?')) db.cases[month] = db.cases[month].filter((x) => x.id !== id); },
+    csvCases: () => {
+      const rows = payrollRows().flatMap(({ emp, r }) => (r.cases || []).map((c) => [c.day, emp.name, c.name, +c.qty, +c.price, +c.pct, c.amount]));
+      xlsx(`ca-chup-pttt-${month}.xlsx`, [['Ngày', 'Người thực hiện', 'Dịch vụ', 'Số ca', 'Giá', '%', 'Tiền hưởng'], ...rows.sort((a, b) => a[0] - b[0])]);
+    },
     delDiv: (id) => { if (confirm('Xoá bảng chia cổ tức này?')) db.dividends = db.dividends.filter((x) => x.id !== id); },
     fill: () => {
       for (const e of db.employees.filter((x) => x.active !== false)) {
         // Người trả theo ngày công (cộng tác viên) phải chấm tay.
-        if (e.salaryMode === 'ngay' || e.type === 'quanly') continue;
+        if (e.salaryMode === 'ngay' || e.salaryMode === 'gio' || e.type === 'quanly') continue;
         const a = record(e.id);
         for (let d = 1; d <= E.daysInMonth(month); d++) {
           if (a.days[d] || db.settings.restDays.includes(E.weekday(month, d))) continue;
@@ -431,6 +468,11 @@
     const el = ev.target;
     if (el.id === 'month') { if (el.value) month = el.value; return render(); }
     if (el.id === 'restore') return restore(el.files[0]);
+    if (el.name === 'serviceId') { // đổi dịch vụ thì lấy giá và % theo danh mục
+      const svc = db.services.find((x) => x.id === el.value);
+      el.form.price.value = svc.price; el.form.pct.value = svc.pct;
+      return;
+    }
     const { day, field: key, id, inday } = el.dataset;
     if (inday) {
       const m = (db.internal[month] = db.internal[month] || {});
@@ -457,7 +499,7 @@
         const data = JSON.parse(reader.result);
         if (data.version !== 1 || !Array.isArray(data.employees)) throw new Error('Không phải file sao lưu của phần mềm này.');
         // id được chèn vào HTML nên chỉ chấp nhận ký tự an toàn.
-        const ids = [data.employees, data.holders || [], data.dividends || [], ...Object.values(data.payrolls || {}).map((p) => p.rows.map((r) => r.emp))].flat().map((x) => x.id);
+        const ids = [data.employees, data.holders || [], data.dividends || [], data.services || [], ...Object.values(data.cases || {}), ...Object.values(data.payrolls || {}).map((p) => p.rows.map((r) => r.emp))].flat().map((x) => x.id);
         if (ids.some((i) => !/^[\w-]+$/.test(i))) throw new Error('File sao lưu có mã không hợp lệ.');
         if (!confirm('Thay toàn bộ dữ liệu hiện tại bằng file này?')) return;
         db = normalize(data); save(); render();
@@ -477,6 +519,17 @@
       const found = list.find((x) => x.id === editing);
       if (found) Object.assign(found, data); else list.push(Object.assign({ id: uid() }, data));
       editing = null;
+    } else if (form.id === 'svcForm') {
+      const item = { name: data.name, price: +data.price || 0, pct: +data.pct || 0 };
+      const found = db.services.find((x) => x.id === editing);
+      if (found) Object.assign(found, item); else db.services.push(Object.assign({ id: uid() }, item));
+      editing = null;
+    } else if (form.id === 'caseForm') {
+      const emp = db.employees.find((x) => x.id === data.empId);
+      const svc = db.services.find((x) => x.id === data.serviceId);
+      if (locked() || !emp || !svc) return;
+      lastCase = data;
+      (db.cases[month] = db.cases[month] || []).push({ id: uid(), day: +data.day, empId: emp.id, empName: emp.name, name: svc.name, qty: +data.qty, price: +data.price, pct: +data.pct });
     } else if (form.id === 'divForm') {
       const rows = E.dividends(db.holders, +data.total);
       if (!rows.length) return alert('Hãy nhập cổ đông và số cổ phần trước.');

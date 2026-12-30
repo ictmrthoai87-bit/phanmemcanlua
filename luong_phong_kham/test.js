@@ -115,3 +115,13 @@ test('lương theo thực thu cộng lương cố định', () => {
   assert.equal(r.gross, 30000000);
   assert.equal(r.empIns, 1050000);
 });
+
+test('lương giờ, ca chụp và PTTT theo giá', () => {
+  const cases = [{ name: 'X-quang', qty: 30, price: 150000, pct: 10 }, { name: 'PTTT', qty: 2, price: 2000000, pct: 20 }];
+  const r = E.compute(emp({ type: 'ngoai', salaryMode: 'gio', baseSalary: 100000 }), { hours: 50, cases }, '2026-12', settings);
+  assert.equal(r.salary, 5000000);
+  assert.equal(r.casePay, 450000 + 800000);
+  assert.equal(r.gross, 6250000);
+  assert.equal(r.pit, 625000);
+  assert.equal(r.warnings.length, 0);
+});

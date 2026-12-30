@@ -117,9 +117,9 @@
       ins.empBHYT = round(ins.base * p.mgrBHYT);
     }
     const empIns = ins.empBHXH + ins.empBHYT;
-    const zero = ['std', 'paid', 'work', 'duty', 'otHours', 'salary', 'allowIns', 'allowLunch', 'allowOther', 'allowFree', 'dutyPay', 'otPay', 'nightPay', 'bonus', 'revenue', 'commission', 'gross', 'coIns', 'kpcd', 'dues', 'exempt', 'deduction', 'assessable', 'pit', 'otherDeduct', 'advance', 'companyCost'];
+    const zero = ['std', 'paid', 'work', 'duty', 'otHours', 'salary', 'allowIns', 'allowLunch', 'allowOther', 'allowFree', 'dutyPay', 'otPay', 'nightPay', 'bonus', 'revenue', 'commission', 'hours', 'casePay', 'gross', 'coIns', 'kpcd', 'dues', 'exempt', 'deduction', 'assessable', 'pit', 'otherDeduct', 'advance', 'companyCost'];
     return Object.assign(Object.fromEntries(zero.map((k) => [k, 0])), {
-      ins, empIns, net: -empIns,
+      ins, empIns, net: -empIns, cases: [],
       warnings: empIns ? ['Người quản lý không hưởng lương: thu lại tiền bảo hiểm (thực lĩnh âm).'] : [],
     });
   }
@@ -144,15 +144,17 @@
     const ratio = fixed ? 1 : std ? paid / std : 0;
     const workRatio = std ? Math.min(s.work / std, 1) : 0;
 
+    const byHour = emp.salaryMode === 'gio';
+    const hours = num(att.hours);
     const rate = num(emp.baseSalary);
-    const salary = round(daily ? rate * paid : rate * ratio);
+    const salary = round(byHour ? rate * hours : daily ? rate * paid : rate * ratio);
     const allowIns = round(num(emp.allowIns) * ratio);
     const allowLunch = round(num(emp.allowLunch) * workRatio);
     const allowOther = round(num(emp.allowOther) * ratio);
     const allowFree = round(num(emp.allowFree) * ratio);
     const dutyPay = round(num(emp.dutyRate) * num(att.duty));
 
-    const monthlyContract = daily ? rate * std : rate;
+    const monthlyContract = byHour ? rate * std * 8 : daily ? rate * std : rate;
     const hourly = std ? (monthlyContract + num(emp.allowIns)) / std / 8 : 0;
     let otHours = 0, otPay = 0;
     for (const [key, mult] of OT_FIELDS) {
@@ -166,7 +168,10 @@
     const bonus = num(att.bonus);
     const revenue = num(att.revenue);
     const commission = round(revenue * num(emp.revenueRate) / 100);
-    const gross = salary + allowIns + allowLunch + allowOther + allowFree + dutyPay + otPay + nightPay + bonus + commission;
+    // Ca chụp hình, PTTT: mỗi dòng = số ca × giá × %. Giá và % lưu theo dòng nên đổi danh mục không sửa số cũ.
+    const cases = (att.cases || []).map((c) => Object.assign({}, c, { amount: round(num(c.qty) * num(c.price) * num(c.pct) / 100) }));
+    const casePay = cases.reduce((a, c) => a + c.amount, 0);
+    const gross = salary + allowIns + allowLunch + allowOther + allowFree + dutyPay + otPay + nightPay + bonus + commission + casePay;
 
     // ---- Bảo hiểm ----
     const contract = emp.type === 'hdld' || emp.type === 'hdld_ngan';
@@ -191,7 +196,7 @@
         ins.coBHYT = round(base * p.coBHYT);
         ins.coBHTN = round(baseTN * p.coBHTN);
         if (settings.kpcd !== false) ins.kpcd = round(base * p.kpcd);
-        if (!daily && insBase < p.regionMin[region]) warnings.push('Mức đóng bảo hiểm thấp hơn lương tối thiểu vùng.');
+        if (!daily && !byHour && insBase < p.regionMin[region]) warnings.push('Mức đóng bảo hiểm thấp hơn lương tối thiểu vùng.');
       } else {
         ins.coBHXH = round(base * p.coTNLD);
       }
@@ -200,7 +205,7 @@
     const coIns = ins.coBHXH + ins.coBHYT + ins.coBHTN;
     const dues = emp.unionMember && ins.empBHXH ? round(Math.min(ins.base * p.unionDues, p.baseSalary * 0.1)) : 0;
 
-    if (contract && !daily && rate > 0 && rate < p.regionMin[region]) warnings.push('Lương hợp đồng thấp hơn lương tối thiểu vùng (bỏ qua nếu làm bán thời gian).');
+    if (contract && !daily && !byHour && rate > 0 && rate < p.regionMin[region]) warnings.push('Lương hợp đồng thấp hơn lương tối thiểu vùng (bỏ qua nếu làm bán thời gian).');
 
     // ---- Thuế TNCN ----
     const lunchExempt = p.lunchCap === null ? allowLunch : Math.min(allowLunch, p.lunchCap);
@@ -221,14 +226,15 @@
     const advance = num(att.advance);
     const net = gross - empIns - dues - pit - otherDeduct - advance;
     if (net < 0) warnings.push('Thực lĩnh âm: kiểm tra lại tạm ứng và khấu trừ.');
-    const byRevenueOnly = num(emp.revenueRate) > 0 && rate === 0;
-    if (s.marked === 0 && !fixed && !byRevenueOnly) warnings.push('Chưa chấm công.');
+    const byRevenueOnly = (num(emp.revenueRate) > 0 || cases.length > 0) && rate === 0;
+    if (byHour && hours === 0) warnings.push('Chưa nhập số giờ làm.');
+    if (s.marked === 0 && !fixed && !byHour && !byRevenueOnly) warnings.push('Chưa chấm công.');
     if (num(emp.revenueRate) > 0 && revenue === 0) warnings.push('Chưa nhập thực thu.');
     if (contract && byRevenueOnly && !num(emp.insBase)) warnings.push('Hợp đồng lao động chỉ hưởng %: cần nhập "Mức đóng BH riêng" và bảo đảm không thấp hơn lương tối thiểu vùng.');
 
     return {
       std, paid: s.paid, work: s.work, duty: num(att.duty), otHours,
-      salary, allowIns, allowLunch, allowOther, allowFree, dutyPay, otPay, nightPay, bonus, revenue, commission, gross,
+      salary, allowIns, allowLunch, allowOther, allowFree, dutyPay, otPay, nightPay, bonus, revenue, commission, hours, casePay, cases, gross,
       ins, empIns, coIns, kpcd: ins.kpcd, dues,
       exempt, deduction, assessable, pit, otherDeduct, advance, net,
       companyCost: gross + coIns + ins.kpcd,

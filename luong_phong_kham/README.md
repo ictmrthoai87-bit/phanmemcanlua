@@ -29,6 +29,12 @@ Chọn loại hợp đồng "Ngoài hợp đồng lao động" và cách trả "
 
 Ở tab Nhân sự nhập "% hưởng trên thực thu". Mỗi tháng nhập "Thực thu (đ)" ở bảng dưới của tab Chấm công. Phần mềm tính thực thu × %, cộng với lương cố định nếu có (để lương bằng 0 nếu chỉ hưởng %). Khoản này chịu thuế và không tính vào mức đóng bảo hiểm mặc định. Mỗi người một tỷ lệ; chưa hỗ trợ nhiều tỷ lệ theo loại dịch vụ.
 
+## Trả theo giờ, ca chụp hình, PTTT
+
+- **Theo giờ:** chọn cách trả "Theo giờ làm", nhập đơn giá 1 giờ; mỗi tháng nhập số giờ ở bảng dưới tab Chấm công.
+- **Ca chụp, PTTT:** tab **Ca chụp & PTTT**: lập danh mục (tên, giá, %), rồi nhập từng ca theo người. Tiền hưởng = số ca × giá × %. Một ca chia cho nhiều người (chính, phụ) thì tạo mỗi vai một dịch vụ với % riêng. Giá và % được lưu theo dòng đã nhập.
+- Cộng chung với lương cố định và % thực thu; tránh nhập trùng cùng một khoản thu ở cả hai.
+
 ## Công nội bộ
 
 Tab **Công nội bộ** là bảng theo dõi ngày đi làm (nhân sự và cổ đông), tách khỏi chấm công lương. Bảng này không tính tiền, không ảnh hưởng bảo hiểm và thuế. Tiền đã trả cho công việc vẫn phải vào bảng lương.
