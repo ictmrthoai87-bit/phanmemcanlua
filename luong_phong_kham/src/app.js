@@ -6,7 +6,7 @@
   const blank = () => ({
     version: 1,
     settings: { company: 'Công ty Cổ phần Phòng khám ...', address: '', taxCode: '', region: 1, restDays: [0], kpcd: true, holidays: ['01-01', '04-30', '05-01', '09-02'], overrides: {} },
-    employees: [], attendance: {}, payrolls: {}, holders: [], dividends: [],
+    employees: [], attendance: {}, payrolls: {}, holders: [], dividends: [], internal: {},
   });
 
   let db = load();
@@ -76,8 +76,8 @@
   }
 
   // ---------- khung ----------
-  const TABS = [['employees', 'Nhân sự'], ['attendance', 'Chấm công'], ['payroll', 'Tính & chi lương'], ['holders', 'Cổ đông'], ['reports', 'Báo cáo'], ['settings', 'Cài đặt']];
-  const VIEWS = { employees: viewEmployees, attendance: viewAttendance, payroll: viewPayroll, holders: viewHolders, reports: viewReports, settings: viewSettings };
+  const TABS = [['employees', 'Nhân sự'], ['attendance', 'Chấm công'], ['internal', 'Công nội bộ'], ['payroll', 'Tính & chi lương'], ['holders', 'Cổ đông'], ['reports', 'Báo cáo'], ['settings', 'Cài đặt']];
+  const VIEWS = { employees: viewEmployees, attendance: viewAttendance, internal: viewInternal, payroll: viewPayroll, holders: viewHolders, reports: viewReports, settings: viewSettings };
 
   function render() {
     const scroll = [...document.querySelectorAll('.scroll')].map((x) => [x.scrollLeft, x.scrollTop]);
@@ -160,6 +160,25 @@
       <div class="scroll"><table class="att"><tr><th class="sticky">Họ tên</th>${head}<th>Công</th></tr>${body}</table></div>
       <h3>Ca trực, làm thêm giờ, thưởng, tạm ứng</h3>
       <div class="scroll"><table class="extra"><tr><th class="sticky">Họ tên</th>${extra.map(([, l]) => `<th>${l}</th>`).join('')}</tr>${extraRows}</table></div>`;
+  }
+
+  // ---------- công nội bộ: chỉ theo dõi, không đi vào lương, bảo hiểm hay thuế ----------
+  function internalPeople() {
+    const key = (x) => String(x || '').trim().toLowerCase();
+    const emps = db.employees.filter((e) => e.active !== false);
+    const names = emps.map((e) => key(e.name));
+    return [...emps, ...db.holders.filter((h) => !names.includes(key(h.name)))];
+  }
+  const INTERNAL = { X: 1, N: 0.5 };
+  const internalTotal = (days) => Object.values(days || {}).reduce((s, c) => s + (INTERNAL[c] || 0), 0);
+  function viewInternal() {
+    const data = db.internal[month] || {};
+    const days = Array.from({ length: E.daysInMonth(month) }, (_, i) => i + 1);
+    const off = (d) => (db.settings.restDays.includes(E.weekday(month, d)) ? 'off' : '');
+    return `<div class="bar"><button data-act="csvInternal">Xuất Excel</button></div>
+      <p class="note">Bảng theo dõi nội bộ tháng ${viMonth(month)}: <b>X</b> cả ngày, <b>N</b> nửa ngày. Bảng này không tính ra tiền. Đã trả tiền cho công việc thì khoản đó phải vào bảng lương.</p>
+      <div class="scroll"><table class="att"><tr><th class="sticky">Họ tên</th>${days.map((d) => `<th class="${off(d)}">${d}</th>`).join('')}<th>Công</th></tr>
+      ${internalPeople().map((p) => `<tr><td class="sticky">${esc(p.name)}</td>${days.map((d) => `<td class="${off(d)}"><select data-inday="${d}" data-id="${p.id}" aria-label="Nội bộ ${esc(p.name)} ngày ${d}"><option></option>${Object.keys(INTERNAL).map((c) => `<option ${(data[p.id] || {})[d] === c ? 'selected' : ''}>${c}</option>`).join('')}</select></td>`).join('')}<td class="r"><b>${internalTotal(data[p.id])}</b></td></tr>`).join('')}</table></div>`;
   }
 
   // ---------- tính & chi lương ----------
@@ -381,6 +400,11 @@
       csv(`cham-cong-${month}.csv`, [['Mã', 'Họ tên', ...Array.from({ length: n }, (_, i) => i + 1), 'Công', 'Ca trực'],
         ...payrollRows().map(({ emp }) => { const a = data[emp.id] || { days: {} }; return [emp.code, emp.name, ...Array.from({ length: n }, (_, i) => a.days[i + 1] || ''), E.summarize(a).paid, a.duty || 0]; })]);
     },
+    csvInternal: () => {
+      const n = E.daysInMonth(month), data = db.internal[month] || {};
+      xlsx(`cong-noi-bo-${month}.xlsx`, [['Họ tên', ...Array.from({ length: n }, (_, i) => String(i + 1)), 'Công'],
+        ...internalPeople().map((p) => [p.name, ...Array.from({ length: n }, (_, i) => (data[p.id] || {})[i + 1] || ''), internalTotal(data[p.id])])]);
+    },
     csvDiv: (id) => {
       const d = db.dividends.find((x) => x.id === id);
       xlsx(`co-tuc-${d.date}.xlsx`, [['Cổ đông', 'Cổ phần', 'Trước thuế', 'Thuế TNCN', 'Thực nhận', 'Ngân hàng', 'Số tài khoản'], ...d.rows.map((r) => [r.name, r.shares, r.gross, r.tax, r.net, r.bank, r.account])]);
@@ -406,7 +430,13 @@
     const el = ev.target;
     if (el.id === 'month') { if (el.value) month = el.value; return render(); }
     if (el.id === 'restore') return restore(el.files[0]);
-    const { day, field: key, id } = el.dataset;
+    const { day, field: key, id, inday } = el.dataset;
+    if (inday) {
+      const m = (db.internal[month] = db.internal[month] || {});
+      const days = (m[id] = m[id] || {});
+      if (el.value) days[inday] = el.value; else delete days[inday];
+      save(); return render();
+    }
     if (!id || locked()) return;
     if (day) {
       const a = record(id);

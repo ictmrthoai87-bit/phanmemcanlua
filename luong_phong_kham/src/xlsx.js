@@ -29,7 +29,7 @@
   }
 
   const xml = (s) => String(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const column = (i) => String.fromCharCode(65 + i); // đủ cho tối đa 26 cột
+  const column = (i) => (i < 26 ? '' : column(Math.floor(i / 26) - 1)) + String.fromCharCode(65 + (i % 26));
 
   function build(rows) {
     const sheet = rows.map((r, y) => `<row r="${y + 1}">${r.map((v, x) => {
@@ -46,7 +46,7 @@
       ['xl/workbook.xml', `${head}<workbook xmlns="${main}" xmlns:r="${rel}"><sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets></workbook>`],
       ['xl/_rels/workbook.xml.rels', `${head}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${rel}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${rel}/styles" Target="styles.xml"/></Relationships>`],
       ['xl/styles.xml', `${head}<styleSheet xmlns="${main}"><fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="3"><xf/><xf numFmtId="3" applyNumberFormat="1"/><xf numFmtId="49" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`],
-      ['xl/worksheets/sheet1.xml', `${head}<worksheet xmlns="${main}"><cols><col min="1" max="1" width="6" customWidth="1"/><col min="2" max="26" width="24" customWidth="1"/></cols><sheetData>${sheet}</sheetData></worksheet>`],
+      ['xl/worksheets/sheet1.xml', `${head}<worksheet xmlns="${main}"><cols><col min="1" max="1" width="6" customWidth="1"/><col min="2" max="2" width="24" customWidth="1"/><col min="3" max="40" width="14" customWidth="1"/></cols><sheetData>${sheet}</sheetData></worksheet>`],
     ]);
   }
 
