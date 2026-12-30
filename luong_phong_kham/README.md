@@ -1,0 +1,44 @@
+# Phần mềm chấm công, tính lương, chi lương cho công ty cổ phần phòng khám
+
+## Cách dùng
+
+1. Chép `PhanMemLuong.html` vào máy tính và mở bằng Chrome, Edge hoặc Cốc Cốc. Không cần cài đặt, không cần mạng.
+2. **Cài đặt**: tên công ty, mã số thuế, vùng lương tối thiểu, ngày nghỉ tuần, ngày lễ (thêm Tết Âm lịch, Giỗ Tổ và ngày lễ khác của từng năm).
+3. **Nhân sự**: thêm người, chọn loại hợp đồng và diện đóng bảo hiểm.
+4. **Chấm công**: chọn kỳ lương, bấm "Điền tự động", sửa các ngày nghỉ, nhập ca trực, giờ làm thêm, thưởng, tạm ứng.
+5. **Tính & chi lương**: xem cảnh báo, bấm "Chốt lương", in phiếu lương, xuất danh sách chuyển khoản, đánh dấu đã chi.
+6. **Cài đặt → Tải file sao lưu** sau mỗi kỳ lương.
+
+Cột "Chi lương" chỉ ghi nhận việc đã trả. Phần mềm không tự chuyển tiền.
+
+## Cách tính (kỳ lương từ 01/2026)
+
+| Khoản | Mức |
+|---|---|
+| Người lao động đóng | BHXH 8%, BHYT 1,5%, BHTN 1% |
+| Công ty đóng | BHXH 17% + TNLĐ-BNN 0,5%, BHYT 3%, BHTN 1%, KPCĐ 2% |
+| Lương cơ sở (trần BHXH = 20 lần) | 2.340.000; từ 07/2026: 2.530.000 |
+| Lương tối thiểu vùng I–IV | 2026: 5,31 / 4,73 / 4,14 / 3,70 triệu; từ 2027: 5,70 / 5,08 / 4,45 / 4,04 triệu |
+| Giảm trừ gia cảnh | 15,5 triệu; người phụ thuộc 6,2 triệu |
+| Biểu thuế luỹ tiến | 5% đến 10tr, 10% đến 30tr, 20% đến 60tr, 30% đến 100tr, 35% trên 100tr |
+| Không ký HĐLĐ hoặc HĐLĐ dưới 3 tháng | khấu trừ 10% khi từ 2 triệu/lần; từ 07/2026: 5 triệu |
+| Ăn giữa ca chi tiền, miễn thuế | từ 07/2026: tối đa 1,2 triệu/tháng |
+| Cổ tức | thuế 5% |
+
+Lương theo công = lương tháng × công hưởng lương / công chuẩn. Lương giờ = (lương + phụ cấp đóng BH) / công chuẩn / 8.
+
+## Giả định và giới hạn — kế toán cần rà trước khi dùng thật
+
+- Số liệu pháp lý lấy từ bài tổng hợp trên mạng (tháng 12/2026), **chưa đối chiếu văn bản gốc**: Luật 109/2025/QH15, NĐ 253/2026, NĐ 161/2026, NĐ 293/2025, NĐ 399/2026.
+- Khoản 10% coi mỗi người được trả một lần trong tháng.
+- Làm đêm trong giờ chính: chỉ miễn thuế phần phụ trội 30%.
+- Làm thêm vượt 40 giờ/tháng: phần vượt bị tính thuế theo tỷ lệ. Giới hạn giờ theo năm không được theo dõi.
+- Tiền trực tính theo đơn giá ca và chịu thuế. Giờ làm thêm khi trực phải nhập riêng.
+- Với người trả theo ngày công, mức đóng BH mặc định = đơn giá ngày × công chuẩn.
+- Chưa có: quyết toán thuế năm, tờ khai thuế, hồ sơ BHXH, lao động nước ngoài / không cư trú, quỹ phép năm, phân quyền đăng nhập.
+- "Cộng tác viên" làm việc như nhân viên thật (có giờ giấc, chịu quản lý, trả lương) có thể bị coi là hợp đồng lao động và bị truy thu bảo hiểm.
+
+## Phát triển
+
+Sửa trong `src/`, rồi `node build.js` để tạo lại `PhanMemLuong.html`. Kiểm thử: `node --test test.js`.
+Khi luật đổi, thêm một dòng vào bảng `LEGAL` trong `src/engine.js`.

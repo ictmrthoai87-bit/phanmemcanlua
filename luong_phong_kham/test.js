@@ -1,0 +1,94 @@
+// Kiểm thử phép tính lương: node --test test.js
+const test = require('node:test');
+const assert = require('node:assert');
+const E = require('./src/engine.js');
+
+const settings = { region: 1, restDays: [0], kpcd: true };
+const full = (month, extra) => {
+  const days = {};
+  for (let d = 1; d <= E.daysInMonth(month); d++) if (E.weekday(month, d) !== 0) days[d] = 'X';
+  return Object.assign({ days }, extra);
+};
+const emp = (o) => Object.assign({ type: 'hdld', insured: 'du', baseSalary: 30000000 }, o);
+
+test('tham số đổi theo thời điểm', () => {
+  assert.equal(E.legalFor('2026-06').baseSalary, 2340000);
+  assert.equal(E.legalFor('2026-12').baseSalary, 2530000);
+  assert.equal(E.legalFor('2026-12').regionMin[0], 5310000);
+  assert.equal(E.legalFor('2027-01').regionMin[0], 5700000);
+});
+
+test('biểu thuế 5 bậc', () => {
+  const b = E.COMMON.brackets;
+  assert.equal(E.progressiveTax(10000000, b), 500000);
+  assert.equal(E.progressiveTax(30000000, b), 2500000);
+  assert.equal(E.progressiveTax(60000000, b), 8500000);
+  assert.equal(E.progressiveTax(100000000, b), 20500000);
+  assert.equal(E.progressiveTax(120000000, b), 27500000);
+});
+
+test('hợp đồng chính thức: bảo hiểm và thuế luỹ tiến', () => {
+  const r = E.compute(emp({ dependents: 1 }), full('2026-12'), '2026-12', settings);
+  assert.equal(r.gross, 30000000);
+  assert.equal(r.empIns, 3150000); // 10,5%
+  assert.equal(r.coIns, 6450000); // 21,5%
+  assert.equal(r.kpcd, 600000);
+  assert.equal(r.assessable, 30000000 - 3150000 - 15500000 - 6200000);
+  assert.equal(r.pit, 257500);
+  assert.equal(r.net, 30000000 - 3150000 - 257500);
+});
+
+test('trần đóng BHXH 20 lần lương cơ sở, BHTN 20 lần lương tối thiểu', () => {
+  const r = E.compute(emp({ baseSalary: 200000000 }), full('2026-12'), '2026-12', settings);
+  assert.equal(r.ins.empBHXH, 4048000); // 50.600.000 x 8%
+  assert.equal(r.ins.empBHTN, 1062000); // 106.200.000 x 1%
+});
+
+test('ngoài hợp đồng: không bảo hiểm, khấu trừ 10% từ ngưỡng', () => {
+  const at = (rate, extra) => E.compute(emp({ type: 'ngoai', baseSalary: rate, ...extra }), full('2026-12'), '2026-12', settings);
+  assert.equal(at(5000000).pit, 500000);
+  assert.equal(at(4999999).pit, 0);
+  assert.equal(at(8000000, { commitment: true }).pit, 0);
+  assert.equal(at(8000000).empIns, 0);
+  assert.equal(at(8000000).coIns, 0);
+});
+
+test('đã đóng nơi khác: công ty chỉ đóng 0,5%', () => {
+  const r = E.compute(emp({ insured: 'noi_khac' }), full('2026-12'), '2026-12', settings);
+  assert.equal(r.empIns, 0);
+  assert.equal(r.coIns, 150000);
+  assert.equal(r.kpcd, 0);
+});
+
+test('nghỉ từ 14 ngày không lương thì không đóng bảo hiểm', () => {
+  const att = full('2026-12');
+  Object.keys(att.days).slice(0, 14).forEach((d) => { att.days[d] = 'KL'; });
+  const r = E.compute(emp(), att, '2026-12', settings);
+  assert.equal(r.empIns, 0);
+  assert.equal(r.paid, E.standardDays('2026-12') - 14);
+});
+
+test('làm thêm giờ: trả theo hệ số, miễn thuế trong giới hạn', () => {
+  const std = E.standardDays('2026-12');
+  const base = std * 8 * 100000; // 100.000đ/giờ
+  const r = E.compute(emp({ baseSalary: base }), full('2026-12', { ot150: 10, night: 8 }), '2026-12', settings);
+  assert.equal(r.otPay, 1500000);
+  assert.equal(r.nightPay, 240000);
+  assert.equal(r.exempt, 1740000);
+  const over = E.compute(emp({ baseSalary: base }), full('2026-12', { ot150: 50 }), '2026-12', settings);
+  assert.equal(over.exempt, 6000000);
+  assert.ok(over.warnings.length);
+});
+
+test('ăn giữa ca miễn thuế tối đa 1,2 triệu; trực và tạm ứng', () => {
+  const r = E.compute(emp({ allowLunch: 2000000, dutyRate: 300000 }), full('2026-12', { duty: 4, advance: 1000000 }), '2026-12', settings);
+  assert.equal(r.dutyPay, 1200000);
+  assert.equal(r.exempt, 1200000);
+  assert.equal(r.net, r.gross - r.empIns - r.pit - 1000000);
+});
+
+test('cổ tức: tổng khớp tuyệt đối, thuế 5%', () => {
+  const rows = E.dividends([{ shares: 1 }, { shares: 1 }, { shares: 1 }], 100000000);
+  assert.equal(rows.reduce((a, r) => a + r.gross, 0), 100000000);
+  assert.equal(rows[0].tax, Math.round(rows[0].gross * 0.05));
+});
