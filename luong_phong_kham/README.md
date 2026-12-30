@@ -11,6 +11,10 @@
 
 Cột "Chi lương" chỉ ghi nhận việc đã trả. Phần mềm không tự chuyển tiền.
 
+## File gửi ngân hàng
+
+**Tính & chi lương → Danh sách chuyển khoản (Excel)** tạo file `.xlsx` gồm STT, số tài khoản, tên không dấu, ngân hàng, số tiền, nội dung. Người thiếu số tài khoản hoặc đã đánh dấu chi không nằm trong file. Mỗi ngân hàng có mẫu chi lương riêng: tải mẫu của ngân hàng rồi dán các cột vào đúng vị trí.
+
 ## Cách tính (kỳ lương từ 01/2026)
 
 | Khoản | Mức |

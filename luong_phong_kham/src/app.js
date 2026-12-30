@@ -60,6 +60,7 @@
     };
     download(name, '\ufeff' + rows.map((r) => r.map(cell).join(',')).join('\r\n'), 'text/csv;charset=utf-8');
   }
+  const xlsx = (name, rows) => download(name, window.Xlsx.build(rows), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   function print(html, landscape) {
     $('#printArea').innerHTML = `<style>@page{size:A4 ${landscape ? 'landscape' : 'portrait'};margin:10mm}</style>` + html;
     window.print();
@@ -185,7 +186,7 @@
     return `<div class="bar">
         ${locked() ? `<b class="tag">Đã chốt ngày ${esc(locked().lockedAt)}</b><button data-act="unlock">Mở khoá</button><button data-act="payAll">Đánh dấu đã chuyển khoản tất cả</button>` : '<button class="primary" data-act="lock">Chốt lương tháng ' + viMonth(month) + '</button>'}
         <button data-act="printPay">In bảng lương</button><button data-act="printSlips">In tất cả phiếu lương</button>
-        <button data-act="csvPay">Xuất Excel (CSV)</button><button data-act="csvBank">Danh sách chuyển khoản</button></div>
+        <button data-act="csvPay">Xuất Excel (CSV)</button><button data-act="csvBank">Danh sách chuyển khoản (Excel)</button></div>
       <div class="stats">
         <div><small>Tổng thu nhập</small><b>${money(total(rows, (r) => r.gross))}</b></div>
         <div><small>Thực lĩnh</small><b>${money(total(rows, (r) => r.net))}</b></div>
@@ -225,7 +226,7 @@
         <p><button class="primary">Lập bảng chia</button></p></form>
       ${db.dividends.slice().reverse().map((d) => `<div class="card"><b>${esc(d.note)}</b> · ${esc(d.date)} · Tổng ${money(d.total)}
         <div class="scroll"><table><tr><th>Cổ đông</th><th>Cổ phần</th><th>Trước thuế</th><th>Thuế 5%</th><th>Thực nhận</th></tr>${d.rows.map((r) => `<tr><td>${esc(r.name)}</td><td class="r">${money(r.shares)}</td><td class="r">${money(r.gross)}</td><td class="r">${money(r.tax)}</td><td class="r">${money(r.net)}</td></tr>`).join('')}</table></div>
-        <button data-act="csvDiv" data-id="${d.id}">Xuất Excel (CSV)</button> <button class="danger" data-act="delDiv" data-id="${d.id}">Xoá</button></div>`).join('')}`;
+        <button data-act="csvDiv" data-id="${d.id}">Xuất Excel</button> <button class="danger" data-act="delDiv" data-id="${d.id}">Xoá</button></div>`).join('')}`;
   }
 
   // ---------- báo cáo ----------
@@ -337,9 +338,19 @@
       ...payrollRows().map(({ emp, r }) => [emp.code, emp.name, E.TYPES[emp.type], ...COLS.map(([, f]) => f(r)), r.coIns + r.kpcd, r.companyCost])]),
     csvBank: () => {
       const paid = (locked() && locked().paid) || {};
-      if (!locked()) alert('Lưu ý: tháng chưa chốt, đây là số tạm tính.');
-      csv(`chuyen-khoan-${month}.csv`, [['STT', 'Họ tên', 'Ngân hàng', 'Số tài khoản', 'Số tiền', 'Nội dung'],
-        ...payrollRows().filter((x) => x.r.net > 0 && !paid[x.emp.id]).map(({ emp, r }, i) => [i + 1, emp.name, emp.bank || '', emp.account ? '\t' + emp.account : '', r.net, `Luong thang ${viMonth(month)}`])]);
+      // Lấy tài khoản mới nhất, để bổ sung sau khi chốt lương vẫn có hiệu lực.
+      const due = payrollRows().filter((x) => x.r.net > 0 && !paid[x.emp.id])
+        .map(({ emp, r }) => ({ emp: db.employees.find((e) => e.id === emp.id) || emp, net: r.net }));
+      const ok = due.filter((x) => String(x.emp.account || '').trim());
+      const missing = due.filter((x) => !ok.includes(x)).map((x) => x.emp.name);
+      const notes = [];
+      if (!locked()) notes.push('Tháng chưa chốt, đây là số tạm tính.');
+      if (missing.length) notes.push('Chưa có số tài khoản, KHÔNG có trong file (trả tiền mặt hoặc bổ sung ở tab Nhân sự): ' + missing.join(', '));
+      if (!ok.length) notes.push('Không có ai để chuyển khoản.');
+      if (notes.length) alert(notes.join('\n'));
+      if (!ok.length) return;
+      xlsx(`chuyen-khoan-${month}.xlsx`, [['STT', 'Số tài khoản', 'Tên người hưởng', 'Ngân hàng', 'Số tiền', 'Nội dung'],
+        ...ok.map(({ emp, net }, i) => [i + 1, String(emp.account).replace(/\s/g, ''), window.Xlsx.plain(emp.name).toUpperCase(), emp.bank || '', net, `Luong thang ${viMonth(month)}`])]);
     },
     csvAtt: () => {
       const n = E.daysInMonth(month);
@@ -349,7 +360,7 @@
     },
     csvDiv: (id) => {
       const d = db.dividends.find((x) => x.id === id);
-      csv(`co-tuc-${d.date}.csv`, [['Cổ đông', 'Cổ phần', 'Trước thuế', 'Thuế TNCN', 'Thực nhận', 'Ngân hàng', 'Số tài khoản'], ...d.rows.map((r) => [r.name, r.shares, r.gross, r.tax, r.net, r.bank, r.account ? '\t' + r.account : ''])]);
+      xlsx(`co-tuc-${d.date}.xlsx`, [['Cổ đông', 'Cổ phần', 'Trước thuế', 'Thuế TNCN', 'Thực nhận', 'Ngân hàng', 'Số tài khoản'], ...d.rows.map((r) => [r.name, r.shares, r.gross, r.tax, r.net, r.bank, r.account])]);
     },
     csvYear: () => {
       const year = month.slice(0, 4);
