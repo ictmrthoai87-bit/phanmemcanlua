@@ -226,5 +226,6 @@ test('bốn nhóm nhân viên đều được cộng % CĐHA và PTTT', () => {
 
 test('mức theo hợp đồng không phụ thuộc chấm công', () => {
   assert.equal(E.contractGross(emp({ baseSalary: 8000000, dutyRate: 200000 }), '2026-12', settings), 8000000);
-  assert.equal(E.contractGross(emp({ type: 'ngoai', salaryMode: 'gio', baseSalary: 50000 }), '2026-12', settings), 50000 * 8 * 27);
+  assert.equal(E.contractGross(emp({ type: 'ngoai', salaryMode: 'gio', baseSalary: 50000 }), '2026-12', settings), null);
+  assert.equal(E.contractGross(emp({ salaryMode: 'gio', baseSalary: 50000 }), '2026-12', settings), 50000 * 8 * 27);
 });

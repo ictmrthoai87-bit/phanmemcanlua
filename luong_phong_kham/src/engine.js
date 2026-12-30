@@ -268,6 +268,8 @@
 
   // Mức theo hợp đồng nếu làm đủ công, không tính ca, trực, làm thêm, thưởng. Chỉ dùng để so với thực trả.
   function contractGross(emp, month, settings) {
+    // Ngoài hợp đồng, trả theo ngày hoặc giờ: không cam kết đủ công nên không có mức để so.
+    if (emp.type === 'ngoai' && (emp.salaryMode === 'ngay' || emp.salaryMode === 'gio')) return null;
     const days = {};
     for (let d = 1; d <= daysInMonth(month); d++) if (!((settings && settings.restDays) || [0]).includes(weekday(month, d))) days[d] = 'X';
     const hours = standardDays(month, settings && settings.restDays) * (yearConfig(emp, month, settings).hoursPerDay || 8);
