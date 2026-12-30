@@ -109,6 +109,7 @@
         ${num('allowOther', 'Phụ cấp khác chịu thuế (xăng xe...)', e.allowOther)}
         ${num('allowFree', 'Khoản miễn thuế (theo quy chế công ty)', e.allowFree)}
         ${num('dutyRate', 'Đơn giá 1 ca trực', e.dutyRate)}
+        ${num('revenueRate', '% hưởng trên thực thu', e.revenueRate)}
         ${num('insBase', 'Mức đóng BH riêng (trống = lương + PC đóng BH)', e.insBase)}
         ${num('dependents', 'Số người phụ thuộc', e.dependents)}
         ${field('Mã số thuế / CCCD', 'taxId', e.taxId)}${field('Số sổ BHXH', 'siNo', e.siNo)}
@@ -148,7 +149,7 @@
         <option></option>${Object.keys(E.CODES).map((c) => `<option ${a.days[d] === c ? 'selected' : ''}>${c}</option>`).join('')}</select></td>`).join('')}<td class="r"><b>${s.paid}</b></td></tr>`;
     }).join('');
 
-    const extra = [['duty', 'Số ca trực'], ['night', 'Giờ làm đêm (+30%)'], ...E.OT_FIELDS.map(([k, , l]) => [k, l]), ['bonus', 'Thưởng (đ)'], ['advance', 'Tạm ứng (đ)'], ['deduct', 'Khấu trừ khác (đ)']];
+    const extra = [['revenue', 'Thực thu (đ)'], ['duty', 'Số ca trực'], ['night', 'Giờ làm đêm (+30%)'], ...E.OT_FIELDS.map(([k, , l]) => [k, l]), ['bonus', 'Thưởng (đ)'], ['advance', 'Tạm ứng (đ)'], ['deduct', 'Khấu trừ khác (đ)']];
     const extraRows = emps.map((e) => {
       const a = data[e.id] || {};
       return `<tr><td class="sticky">${esc(e.name)}</td>${extra.map(([k]) => `<td><input ${dis} type="number" min="0" step="any" data-field="${k}" data-id="${e.id}" value="${esc(a[k] || '')}"></td>`).join('')}</tr>`;
@@ -158,7 +159,7 @@
       <button data-act="csvAtt">Xuất Excel (CSV)</button></div>
       <p class="note">${Object.entries(E.CODES).map(([k, v]) => `<b>${k}</b> ${v.label}`).join(' · ')}. Công chuẩn tháng ${viMonth(month)}: <b>${E.standardDays(month, db.settings.restDays)}</b>. Đi làm vào ngày nghỉ/lễ: nhập giờ làm thêm ở bảng dưới.</p>
       <div class="scroll"><table class="att"><tr><th class="sticky">Họ tên</th>${head}<th>Công</th></tr>${body}</table></div>
-      <h3>Ca trực, làm thêm giờ, thưởng, tạm ứng</h3>
+      <h3>Thực thu, ca trực, làm thêm giờ, thưởng, tạm ứng</h3>
       <div class="scroll"><table class="extra"><tr><th class="sticky">Họ tên</th>${extra.map(([, l]) => `<th>${l}</th>`).join('')}</tr>${extraRows}</table></div>`;
   }
 
@@ -184,7 +185,7 @@
   // ---------- tính & chi lương ----------
   const COLS = [
     ['Công', (r) => r.paid], ['Lương công', (r) => r.salary], ['Phụ cấp', (r) => r.allowIns + r.allowLunch + r.allowOther + r.allowFree],
-    ['Trực', (r) => r.dutyPay], ['Làm thêm/đêm', (r) => r.otPay + r.nightPay], ['Thưởng', (r) => r.bonus], ['Tổng thu nhập', (r) => r.gross],
+    ['Trực', (r) => r.dutyPay], ['Làm thêm/đêm', (r) => r.otPay + r.nightPay], ['Thưởng', (r) => r.bonus], ['Thực thu', (r) => r.revenue || 0], ['Lương theo %', (r) => r.commission || 0], ['Tổng thu nhập', (r) => r.gross],
     ['BH người LĐ', (r) => r.empIns], ['Đoàn phí', (r) => r.dues], ['Thuế TNCN', (r) => r.pit], ['Tạm ứng', (r) => r.advance], ['Khấu trừ khác', (r) => r.otherDeduct], ['Thực lĩnh', (r) => r.net],
   ];
   const total = (rows, f) => rows.reduce((a, x) => a + f(x.r), 0);
@@ -223,7 +224,7 @@
       <h2>PHIẾU LƯƠNG THÁNG ${viMonth(month)}</h2>
       <p>Họ tên: <b>${esc(emp.name)}</b> · Mã: ${esc(emp.code)} · ${esc(emp.title)} ${esc(emp.dept)}<br>${esc(E.TYPES[emp.type])}<br>Công hưởng lương: ${r.paid}/${r.std} · Ca trực: ${r.duty} · Giờ làm thêm: ${r.otHours}</p>
       <table>
-        <tr><th colspan="2">Thu nhập</th></tr>${line('Lương theo công', r.salary, true)}${line('Phụ cấp tính đóng BH', r.allowIns)}${line('Ăn giữa ca', r.allowLunch)}${line('Phụ cấp khác', r.allowOther)}${line('Khoản miễn thuế', r.allowFree)}${line('Tiền trực', r.dutyPay)}${line('Làm thêm giờ', r.otPay)}${line('Phụ trội làm đêm', r.nightPay)}${line('Thưởng', r.bonus)}${line('<b>Tổng thu nhập</b>', r.gross, true)}
+        <tr><th colspan="2">Thu nhập</th></tr>${line('Lương theo công', r.salary, true)}${line('Phụ cấp tính đóng BH', r.allowIns)}${line('Ăn giữa ca', r.allowLunch)}${line('Phụ cấp khác', r.allowOther)}${line('Khoản miễn thuế', r.allowFree)}${line('Tiền trực', r.dutyPay)}${line('Làm thêm giờ', r.otPay)}${line('Phụ trội làm đêm', r.nightPay)}${line('Thưởng', r.bonus)}${r.commission ? line(`Theo thực thu ${money(r.revenue)} × ${emp.revenueRate}%`, r.commission) : ''}${line('<b>Tổng thu nhập</b>', r.gross, true)}
         <tr><th colspan="2">Khấu trừ</th></tr>${line('BHXH (8%)', r.ins.empBHXH)}${line('BHYT (1,5%)', r.ins.empBHYT)}${line('BHTN (1%)', r.ins.empBHTN)}${line('Đoàn phí', r.dues)}${line('Thuế TNCN', r.pit, true)}${line('Tạm ứng', r.advance)}${line('Khấu trừ khác', r.otherDeduct)}
         <tr class="sum"><td>THỰC LĨNH</td><td class="r">${money(r.net)}</td></tr>
         <tr><th colspan="2">Công ty đóng thêm cho bạn</th></tr>${line('BHXH, BHYT, BHTN, TNLĐ', r.coIns, true)}

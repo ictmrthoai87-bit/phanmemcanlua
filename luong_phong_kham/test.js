@@ -108,3 +108,10 @@ test('khoán tháng: trả trọn gói, không bảo hiểm, khấu trừ 10%', 
   assert.equal(r.empIns + r.coIns, 0);
   assert.equal(r.warnings.length, 0);
 });
+
+test('lương theo thực thu cộng lương cố định', () => {
+  const r = E.compute(emp({ baseSalary: 10000000, revenueRate: 20 }), full('2026-12', { revenue: 100000000 }), '2026-12', settings);
+  assert.equal(r.commission, 20000000);
+  assert.equal(r.gross, 30000000);
+  assert.equal(r.empIns, 1050000);
+});

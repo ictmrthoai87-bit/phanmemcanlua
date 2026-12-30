@@ -117,7 +117,7 @@
       ins.empBHYT = round(ins.base * p.mgrBHYT);
     }
     const empIns = ins.empBHXH + ins.empBHYT;
-    const zero = ['std', 'paid', 'work', 'duty', 'otHours', 'salary', 'allowIns', 'allowLunch', 'allowOther', 'allowFree', 'dutyPay', 'otPay', 'nightPay', 'bonus', 'gross', 'coIns', 'kpcd', 'dues', 'exempt', 'deduction', 'assessable', 'pit', 'otherDeduct', 'advance', 'companyCost'];
+    const zero = ['std', 'paid', 'work', 'duty', 'otHours', 'salary', 'allowIns', 'allowLunch', 'allowOther', 'allowFree', 'dutyPay', 'otPay', 'nightPay', 'bonus', 'revenue', 'commission', 'gross', 'coIns', 'kpcd', 'dues', 'exempt', 'deduction', 'assessable', 'pit', 'otherDeduct', 'advance', 'companyCost'];
     return Object.assign(Object.fromEntries(zero.map((k) => [k, 0])), {
       ins, empIns, net: -empIns,
       warnings: empIns ? ['Người quản lý không hưởng lương: thu lại tiền bảo hiểm (thực lĩnh âm).'] : [],
@@ -164,7 +164,9 @@
     if (otHours > p.otLimit) warnings.push(`Làm thêm ${otHours} giờ, vượt ${p.otLimit} giờ/tháng; phần vượt bị tính thuế.`);
 
     const bonus = num(att.bonus);
-    const gross = salary + allowIns + allowLunch + allowOther + allowFree + dutyPay + otPay + nightPay + bonus;
+    const revenue = num(att.revenue);
+    const commission = round(revenue * num(emp.revenueRate) / 100);
+    const gross = salary + allowIns + allowLunch + allowOther + allowFree + dutyPay + otPay + nightPay + bonus + commission;
 
     // ---- Bảo hiểm ----
     const contract = emp.type === 'hdld' || emp.type === 'hdld_ngan';
@@ -219,11 +221,14 @@
     const advance = num(att.advance);
     const net = gross - empIns - dues - pit - otherDeduct - advance;
     if (net < 0) warnings.push('Thực lĩnh âm: kiểm tra lại tạm ứng và khấu trừ.');
-    if (s.marked === 0 && !fixed) warnings.push('Chưa chấm công.');
+    const byRevenueOnly = num(emp.revenueRate) > 0 && rate === 0;
+    if (s.marked === 0 && !fixed && !byRevenueOnly) warnings.push('Chưa chấm công.');
+    if (num(emp.revenueRate) > 0 && revenue === 0) warnings.push('Chưa nhập thực thu.');
+    if (contract && byRevenueOnly && !num(emp.insBase)) warnings.push('Hợp đồng lao động chỉ hưởng %: cần nhập "Mức đóng BH riêng" và bảo đảm không thấp hơn lương tối thiểu vùng.');
 
     return {
       std, paid: s.paid, work: s.work, duty: num(att.duty), otHours,
-      salary, allowIns, allowLunch, allowOther, allowFree, dutyPay, otPay, nightPay, bonus, gross,
+      salary, allowIns, allowLunch, allowOther, allowFree, dutyPay, otPay, nightPay, bonus, revenue, commission, gross,
       ins, empIns, coIns, kpcd: ins.kpcd, dues,
       exempt, deduction, assessable, pit, otherDeduct, advance, net,
       companyCost: gross + coIns + ins.kpcd,

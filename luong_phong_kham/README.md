@@ -25,6 +25,10 @@ Cột "Chi lương" chỉ ghi nhận việc đã trả. Phần mềm không tự
 
 Chọn loại hợp đồng "Ngoài hợp đồng lao động" và cách trả "Khoán trọn tháng". Không đóng bảo hiểm; khấu trừ 10% khi từ 5 triệu trở lên, trừ khi có cam kết. Số tiền không đổi theo chấm công; muốn trừ thì nhập "Khấu trừ khác". Người làm có giờ giấc, chịu sự quản lý và nhận lương hằng tháng có thể bị coi là hợp đồng lao động và bị truy thu bảo hiểm.
 
+## Lương theo thực thu
+
+Ở tab Nhân sự nhập "% hưởng trên thực thu". Mỗi tháng nhập "Thực thu (đ)" ở bảng dưới của tab Chấm công. Phần mềm tính thực thu × %, cộng với lương cố định nếu có (để lương bằng 0 nếu chỉ hưởng %). Khoản này chịu thuế và không tính vào mức đóng bảo hiểm mặc định. Mỗi người một tỷ lệ; chưa hỗ trợ nhiều tỷ lệ theo loại dịch vụ.
+
 ## Công nội bộ
 
 Tab **Công nội bộ** là bảng theo dõi ngày đi làm (nhân sự và cổ đông), tách khỏi chấm công lương. Bảng này không tính tiền, không ảnh hưởng bảo hiểm và thuế. Tiền đã trả cho công việc vẫn phải vào bảng lương.
