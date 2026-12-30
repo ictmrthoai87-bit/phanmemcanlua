@@ -476,6 +476,18 @@
   }
 
   // ---------- báo cáo ----------
+  // Bảng nộp báo cáo thuế, BHXH: cùng số liệu với bảng thực trả, chỉ trình bày theo cột của cơ quan quản lý.
+  const TAX_COLS = [
+    ['Tổng thu nhập thực trả', (r) => r.gross], ['Thu nhập miễn thuế', (r) => r.exempt], ['Mức đóng BH', (r) => r.ins.base],
+    ['BH người LĐ', (r) => r.empIns], ['BH + KPCĐ công ty', (r) => r.coIns + r.kpcd], ['Giảm trừ gia cảnh', (r) => r.deduction],
+    ['Thu nhập tính thuế', (r) => r.assessable], ['Thuế TNCN', (r) => r.pit], ['Thực lĩnh', (r) => r.net],
+  ];
+  function taxTable(rows) {
+    return `<div class="scroll"><table id="taxTable"><tr><th>Họ tên</th><th>MST/CCCD</th>${TAX_COLS.map(([l]) => `<th>${l}</th>`).join('')}</tr>
+      ${rows.map(({ emp, r }) => `<tr><td>${esc(emp.name)}</td><td>${esc(emp.taxId)}</td>${TAX_COLS.map(([, f]) => `<td class="r">${money(f(r))}</td>`).join('')}</tr>`).join('')}
+      <tr class="sum"><td colspan="2">Tổng cộng</td>${TAX_COLS.map(([, f]) => `<td class="r">${money(total(rows, f))}</td>`).join('')}</tr></table></div>`;
+  }
+
   function viewReports() {
     const rows = payrollRows();
     const sum = (f) => money(total(rows, f));
@@ -491,7 +503,10 @@
     }
     const depts = {};
     for (const { emp, r } of rows) depts[emp.dept || '(chưa ghi)'] = (depts[emp.dept || '(chưa ghi)'] || 0) + r.companyCost;
-    return `<h3>Bảo hiểm, công đoàn, thuế phải nộp tháng ${viMonth(month)} ${locked() ? '' : '(tạm tính, chưa chốt)'}</h3>
+    return `<h3>Bảng lương báo cáo thuế, BHXH tháng ${viMonth(month)} ${locked() ? '' : '(tạm tính, chưa chốt)'}</h3>
+      <p class="note">Lấy từ cùng số liệu với bảng thực trả ở tab Tính & chi lương, nên tổng thu nhập và thực lĩnh luôn khớp.</p>
+      <p><button data-act="xlsxTax">Xuất Excel</button></p>${taxTable(rows)}
+      <h3>Bảo hiểm, công đoàn, thuế phải nộp tháng ${viMonth(month)} ${locked() ? '' : '(tạm tính, chưa chốt)'}</h3>
       <div class="scroll"><table><tr><th>Khoản</th><th>Người lao động</th><th>Công ty</th></tr>
         ${tr('BHXH (gồm TNLĐ-BNN phía công ty)', sum((r) => r.ins.empBHXH), sum((r) => r.ins.coBHXH))}
         ${tr('BHYT', sum((r) => r.ins.empBHYT), sum((r) => r.ins.coBHYT))}
@@ -646,6 +661,8 @@
       const d = db.dividends.find((x) => x.id === id);
       xlsx(`co-tuc-${d.date}.xlsx`, [['Cổ đông', 'Cổ phần', 'Trước thuế', 'Thuế TNCN', 'Thực nhận', 'Ngân hàng', 'Số tài khoản'], ...d.rows.map((r) => [r.name, r.shares, r.gross, r.tax, r.net, r.bank, r.account])]);
     },
+    xlsxTax: () => xlsx(`bao-cao-thue-bhxh-${month}.xlsx`, [['Mã', 'Họ tên', 'MST/CCCD', 'Số sổ BHXH', ...TAX_COLS.map((c) => c[0])],
+      ...payrollRows().map(({ emp, r }) => [emp.code, emp.name, emp.taxId, emp.siNo, ...TAX_COLS.map(([, f]) => f(r))])]),
     csvYear: () => {
       const year = month.slice(0, 4);
       const out = [['Tháng', 'Mã', 'Họ tên', 'MST/CCCD', 'Tổng thu nhập', 'Miễn thuế', 'BH đã trừ', 'Thuế đã khấu trừ', 'Thực lĩnh']];

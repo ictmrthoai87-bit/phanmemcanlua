@@ -46,6 +46,10 @@ Tab **Nạp bảng kê & chứng từ**:
 - **Báo cáo HIS:** xuất ra Excel rồi nạp. Nhận các tên cột thường gặp (Bác sĩ/KTV thực hiện, Tên dịch vụ kỹ thuật, Số lượng/Số lượt, Ngày thực hiện). Mỗi dòng không có cột số lượng tính 1 lượt. Bảng xem trước có tổng lượt theo người và dịch vụ. Cột người bệnh không được đọc vào dữ liệu lương. Không nhận `.xls` cũ và báo cáo nhóm theo tên bác sĩ (tên nằm ở dòng tiêu đề nhóm).
 - Khi lưu PDF **có chữ**, phần mềm đọc bảng bên trong (cần dòng tiêu đề có "Người thực hiện" và "Dịch vụ") và hiện bảng xem trước. PDF scan và ảnh không được đọc (chưa có OCR). Bảng có ô xuống dòng hoặc trộn ô có thể đọc sai: đối chiếu tổng tiền trước khi nạp.
 
+## Bảng báo cáo thuế, BHXH
+
+Tab **Báo cáo** có bảng theo từng người: thu nhập thực trả, miễn thuế, mức đóng BH, giảm trừ, thu nhập tính thuế, thuế, thực lĩnh. Bảng này lấy từ cùng số liệu với bảng thực trả. Phần mềm không tạo sổ lương thứ hai.
+
 ## Công nội bộ
 
 Tab **Công nội bộ** là bảng theo dõi ngày đi làm (nhân sự và cổ đông), tách khỏi chấm công lương. Bảng này không tính tiền, không ảnh hưởng bảo hiểm và thuế. Tiền đã trả cho công việc vẫn phải vào bảng lương.
