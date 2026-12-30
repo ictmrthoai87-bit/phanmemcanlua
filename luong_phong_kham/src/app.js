@@ -488,6 +488,27 @@
       <tr class="sum"><td colspan="2">Tổng cộng</td>${TAX_COLS.map(([, f]) => `<td class="r">${money(total(rows, f))}</td>`).join('')}</tr></table></div>`;
   }
 
+  const COMPARE_COLS = [
+    ['Theo hợp đồng (đủ công)', (x) => x.plan], ['Thực trả', (x) => x.actual], ['Chênh lệch', (x) => x.actual - x.plan],
+    ['Do ngày công, giờ làm', (x) => x.time], ['CĐHA, PTTT, % thực thu', (x) => x.services], ['Trực, làm thêm, đêm', (x) => x.extra], ['Thưởng', (x) => x.bonus],
+  ];
+  function compareRows() {
+    return payrollRows().map(({ emp, r }) => {
+      const x = {
+        emp, plan: E.contractGross(emp, month, db.settings), actual: r.gross,
+        services: (r.casePay || 0) + (r.commission || 0), extra: r.dutyPay + r.otPay + r.nightPay, bonus: r.bonus,
+      };
+      x.time = x.actual - x.services - x.extra - x.bonus - x.plan;
+      return x;
+    });
+  }
+  function compareTable(list) {
+    const sum = (f) => list.reduce((a, x) => a + f(x), 0);
+    return `<div class="scroll"><table id="compareTable"><tr><th>Họ tên</th>${COMPARE_COLS.map(([l]) => `<th>${l}</th>`).join('')}</tr>
+      ${list.map((x) => `<tr><td>${esc(x.emp.name)}</td>${COMPARE_COLS.map(([, f]) => `<td class="r">${money(f(x))}</td>`).join('')}</tr>`).join('')}
+      <tr class="sum"><td>Tổng cộng</td>${COMPARE_COLS.map(([, f]) => `<td class="r">${money(sum(f))}</td>`).join('')}</tr></table></div>`;
+  }
+
   function viewReports() {
     const rows = payrollRows();
     const sum = (f) => money(total(rows, f));
@@ -503,7 +524,10 @@
     }
     const depts = {};
     for (const { emp, r } of rows) depts[emp.dept || '(chưa ghi)'] = (depts[emp.dept || '(chưa ghi)'] || 0) + r.companyCost;
-    return `<h3>Bảng lương báo cáo thuế, BHXH tháng ${viMonth(month)} ${locked() ? '' : '(tạm tính, chưa chốt)'}</h3>
+    return `<h3>So sánh theo hợp đồng và thực trả, tháng ${viMonth(month)}</h3>
+      <p class="note">Cột "Theo hợp đồng" là mức dự kiến để đối chiếu. Thuế và bảo hiểm tính trên số thực trả.${locked() ? ' Mức hợp đồng tính theo cài đặt hiện tại.' : ''}</p>
+      <p><button data-act="xlsxCompare">Xuất Excel bảng so sánh</button></p>${compareTable(compareRows())}
+      <h3>Bảng lương báo cáo thuế, BHXH tháng ${viMonth(month)} ${locked() ? '' : '(tạm tính, chưa chốt)'}</h3>
       <p class="note">Lấy từ cùng số liệu với bảng thực trả ở tab Tính & chi lương, nên tổng thu nhập và thực lĩnh luôn khớp.</p>
       <p><button data-act="xlsxTax">Xuất Excel</button></p>${taxTable(rows)}
       <h3>Bảo hiểm, công đoàn, thuế phải nộp tháng ${viMonth(month)} ${locked() ? '' : '(tạm tính, chưa chốt)'}</h3>
@@ -661,6 +685,8 @@
       const d = db.dividends.find((x) => x.id === id);
       xlsx(`co-tuc-${d.date}.xlsx`, [['Cổ đông', 'Cổ phần', 'Trước thuế', 'Thuế TNCN', 'Thực nhận', 'Ngân hàng', 'Số tài khoản'], ...d.rows.map((r) => [r.name, r.shares, r.gross, r.tax, r.net, r.bank, r.account])]);
     },
+    xlsxCompare: () => xlsx(`so-sanh-luong-${month}.xlsx`, [['Mã', 'Họ tên', ...COMPARE_COLS.map((c) => c[0])],
+      ...compareRows().map((x) => [x.emp.code, x.emp.name, ...COMPARE_COLS.map(([, f]) => f(x))])]),
     xlsxTax: () => xlsx(`bao-cao-thue-bhxh-${month}.xlsx`, [['Mã', 'Họ tên', 'MST/CCCD', 'Số sổ BHXH', ...TAX_COLS.map((c) => c[0])],
       ...payrollRows().map(({ emp, r }) => [emp.code, emp.name, emp.taxId, emp.siNo, ...TAX_COLS.map(([, f]) => f(r))])]),
     csvYear: () => {

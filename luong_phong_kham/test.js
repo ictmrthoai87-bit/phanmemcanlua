@@ -223,3 +223,8 @@ test('bốn nhóm nhân viên đều được cộng % CĐHA và PTTT', () => {
   for (const r of out) assert.deepEqual([r.cdhaPay, r.ptttPay], [450000, 800000]);
   assert.deepEqual(out.map((r) => r.net), [18967500, 8410000, 8325000, 8325000]);
 });
+
+test('mức theo hợp đồng không phụ thuộc chấm công', () => {
+  assert.equal(E.contractGross(emp({ baseSalary: 8000000, dutyRate: 200000 }), '2026-12', settings), 8000000);
+  assert.equal(E.contractGross(emp({ type: 'ngoai', salaryMode: 'gio', baseSalary: 50000 }), '2026-12', settings), 50000 * 8 * 27);
+});

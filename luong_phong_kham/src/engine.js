@@ -266,6 +266,14 @@
     };
   }
 
+  // Mức theo hợp đồng nếu làm đủ công, không tính ca, trực, làm thêm, thưởng. Chỉ dùng để so với thực trả.
+  function contractGross(emp, month, settings) {
+    const days = {};
+    for (let d = 1; d <= daysInMonth(month); d++) if (!((settings && settings.restDays) || [0]).includes(weekday(month, d))) days[d] = 'X';
+    const hours = standardDays(month, settings && settings.restDays) * (yearConfig(emp, month, settings).hoursPerDay || 8);
+    return compute(emp, { days, hours }, month, settings).gross;
+  }
+
   // Chia cổ tức theo số cổ phần; phần lẻ làm tròn dồn cho người cuối để tổng khớp tuyệt đối.
   function dividends(holders, total, taxRate) {
     const list = holders.filter((h) => num(h.shares) > 0);
@@ -280,7 +288,7 @@
     });
   }
 
-  const api = { LEGAL, COMMON, TYPES, INSURED, CODES, OT_FIELDS, legalFor, daysInMonth, weekday, standardDays, yearConfig, degreeAt, summarize, progressiveTax, compute, dividends };
+  const api = { LEGAL, COMMON, TYPES, INSURED, CODES, OT_FIELDS, legalFor, daysInMonth, weekday, standardDays, yearConfig, degreeAt, summarize, progressiveTax, compute, contractGross, dividends };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Engine = api;
 })(this);

@@ -50,6 +50,10 @@ Tab **Nạp bảng kê & chứng từ**:
 
 Tab **Báo cáo** có bảng theo từng người: thu nhập thực trả, miễn thuế, mức đóng BH, giảm trừ, thu nhập tính thuế, thuế, thực lĩnh. Bảng này lấy từ cùng số liệu với bảng thực trả. Phần mềm không tạo sổ lương thứ hai.
 
+## So sánh hợp đồng và thực trả
+
+Tab **Báo cáo**: mức theo hợp đồng khi làm đủ công, số thực trả và chênh lệch theo nguyên nhân. Đây là bảng đối chiếu nội bộ, không phải bảng lương để chi hay kê khai.
+
 ## Công nội bộ
 
 Tab **Công nội bộ** là bảng theo dõi ngày đi làm (nhân sự và cổ đông), tách khỏi chấm công lương. Bảng này không tính tiền, không ảnh hưởng bảo hiểm và thuế. Tiền đã trả cho công việc vẫn phải vào bảng lương.
